@@ -211,7 +211,7 @@ fn media_strip(ui: &mut Ui, board: &Board, ed: &mut Editor, b: &Bindings) {
                 r.width() * 0.48,
                 Stroke::new(
                     if active { 2.5_f32 } else { 1.5_f32 },
-                    if active || mapped { GREEN } else { MUTED },
+                    if active || mapped { ACCENT } else { MUTED },
                 ),
             );
         }
@@ -262,7 +262,7 @@ fn keyboard_map(ui: &mut Ui, ed: &mut Editor, b: &mut Bindings, model: Model) {
         let action = b.get(key, ed.shifted);
         let selected = ed.key == key && ok;
         let (bg, fg) = if selected {
-            (GREEN, BG)
+            (ACCENT, ON_ACCENT)
         } else if suggest && response.hovered() {
             (LINE, TEXT)
         } else if !ok {
@@ -275,7 +275,7 @@ fn keyboard_map(ui: &mut Ui, ed: &mut Editor, b: &mut Bindings, model: Model) {
                 },
             )
         } else if action != Action::Default {
-            (GREEN_BG, GREEN)
+            (SELECTED, ACCENT)
         } else if response.hovered() {
             (LINE, TEXT)
         } else {
@@ -287,7 +287,7 @@ fn keyboard_map(ui: &mut Ui, ed: &mut Editor, b: &mut Bindings, model: Model) {
             p.circle_filled(
                 r.center_bottom() - vec2(0., 4.),
                 1.8,
-                if selected { BG } else { GREEN },
+                if selected { BG } else { ACCENT },
             );
         }
         if ok {
@@ -337,7 +337,7 @@ fn keyboard_map(ui: &mut Ui, ed: &mut Editor, b: &mut Bindings, model: Model) {
                     ui.selectable_value(&mut ed.key, k, key_name(k));
                 }
             });
-        ui.label(RichText::new("• Autre couche").color(GREEN).size(13.))
+        ui.label(RichText::new("• Autre couche").color(ACCENT).size(13.))
             .on_hover_text("Un point vert indique une action sur l’autre couche.");
     });
 }
@@ -745,7 +745,7 @@ fn action_editor(
     if action != Action::Default {
         ui.separator();
         let summary = format!("{trigger}   →   {}", describe(&action));
-        ui.add(Label::new(RichText::new(&summary).color(GREEN).font(bold(14.))).truncate())
+        ui.add(Label::new(RichText::new(&summary).color(ACCENT).font(bold(14.))).truncate())
             .on_hover_text(summary);
     }
     go

@@ -233,7 +233,7 @@ impl Editor {
                 ),
                 17.,
             ));
-            ui.label(title(summary(target), 18.).color(GREEN));
+            ui.label(title(summary(target), 18.).color(ACCENT));
             ui.label(hint("Le changement peut persister après fermeture. La paire d’origine sera sauvegardée sur ce PC avant la première écriture."));
             ui.horizontal_wrapped(|ui| {
                 if btn(ui, "Annuler", false).clicked() {
@@ -280,7 +280,7 @@ impl Editor {
                 self.confirm = Some(Confirmation::Restore);
             }
             if self.verified {
-                ui.colored_label(GREEN, "Paire vérifiée sur le clavier.");
+                ui.colored_label(SUCCESS, "Paire vérifiée sur le clavier.");
             }
         });
         None

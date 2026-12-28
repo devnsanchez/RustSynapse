@@ -330,7 +330,7 @@ impl Control {
                             label.on_hover_text("Profil chargé ou enregistré sur ce PC. À la première utilisation, valeurs initiales du profil.");
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(if i==0 {title(value,14.).color(GREEN)} else {RichText::new(value)});
+                            ui.label(if i==0 {title(value,14.).color(ACCENT)} else {RichText::new(value)});
                         });
                     });
                 }
@@ -370,7 +370,7 @@ impl Control {
             None if self.waiting => "RECHERCHE…",
             None => "INDISPONIBLE",
         };
-        let c = if online { GREEN } else { MUTED };
+        let c = if online { SUCCESS } else { MUTED };
         p.circle_filled(pos2(left + 4., r.top() + 31.), 3.8, c);
         p.text(
             pos2(left + 16., r.top() + 31.),
@@ -402,7 +402,7 @@ impl Control {
                     p.rect_filled(
                         Rect::from_min_size(br.min + vec2(2., 2.), vec2(f32::from(b) * 0.20, 8.)),
                         1,
-                        if b < 15 { GOLD } else { GREEN },
+                        if b < 15 { GOLD } else { SUCCESS },
                     );
                 }
                 p.text(

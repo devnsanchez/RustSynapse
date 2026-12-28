@@ -403,7 +403,7 @@ pub(super) fn toolbar(ui: &mut Ui, rule: &mut Rule, history: &mut history::Histo
     let add = ui
         .add_enabled(
             count < MAX_STEPS,
-            Button::new(RichText::new("+  Étape").color(GREEN)).frame(false),
+            Button::new(RichText::new("+  Étape").color(ACCENT)).frame(false),
         )
         .on_hover_text("Ajouter une commande à la fin de la séquence");
     Popup::menu(&add).show(|ui| {
@@ -540,7 +540,7 @@ pub(super) fn preview(ui: &mut Ui, rule: &Rule, rules: &[Rule]) {
                             _ => token.to_owned(),
                         };
                         ui.horizontal(|ui| {
-                            ui.colored_label(GREEN, format!("{:03}", index + 1));
+                            ui.colored_label(ACCENT, format!("{:03}", index + 1));
                             ui.add(Label::new(&label).truncate()).on_hover_text(&label);
                         });
                     }
@@ -676,9 +676,9 @@ fn empty_timeline(ui: &mut Ui, rule: &mut Rule) {
         p.circle_filled(c, 5., FIELD);
         p.circle_stroke(c, 5., Stroke::new(1.5_f32, MUTED));
     }
-    p.circle_filled(glyph_pos, 19., GREEN_BG);
-    p.circle_stroke(glyph_pos, 10., Stroke::new(1.5_f32, GREEN));
-    p.circle_filled(glyph_pos, 5., GREEN);
+    p.circle_filled(glyph_pos, 19., SELECTED);
+    p.circle_stroke(glyph_pos, 10., Stroke::new(1.5_f32, ACCENT));
+    p.circle_filled(glyph_pos, 5., ACCENT);
     p.text(
         center + vec2(0., 5.),
         Align2::CENTER_CENTER,
@@ -769,7 +769,7 @@ pub(super) fn edit_sequence(
         ui.label(cap("CHRONOLOGIE"));
         ui.label(hint(format!("{count} / {MAX_STEPS}")));
         if repeats != 1 {
-            ui.colored_label(GREEN, format!("× {repeats}"));
+            ui.colored_label(ACCENT, format!("× {repeats}"));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             selection::header(ui, current, &original, &mut command);
@@ -790,7 +790,7 @@ pub(super) fn edit_sequence(
                 let accent = match item {
                     Item::Loop(_) | Item::End => GOLD,
                     Item::Wait(_) | Item::Random(_, _) => MUTED,
-                    _ => GREEN,
+                    _ => ACCENT,
                 };
                 let selected = current.contains(index);
                 let editing = current.editor_index() == Some(index);
@@ -848,7 +848,7 @@ pub(super) fn edit_sequence(
                     hit.context_menu(menu);
                     let p = ui.painter();
                     let bg = if selected {
-                        GREEN_BG
+                        SELECTED
                     } else if hit.hovered() || more.hovered() || handle.hovered() {
                         FIELD
                     } else {
@@ -859,7 +859,7 @@ pub(super) fn edit_sequence(
                         p.rect_filled(
                             Rect::from_min_size(r.left_top() + vec2(0., 6.), vec2(3., 31.)),
                             2,
-                            GREEN,
+                            ACCENT,
                         );
                     }
                     let center = r.left_center();
@@ -868,7 +868,7 @@ pub(super) fn edit_sequence(
                         Align2::LEFT_CENTER,
                         format!("≡ {:02}", index + 1),
                         bold(14.),
-                        if handle.hovered() { GREEN } else { MUTED },
+                        if handle.hovered() { ACCENT } else { MUTED },
                     );
                     let node = center + vec2(65. + depth.min(5) as f32 * 8., 0.);
                     p.line_segment(
@@ -881,7 +881,7 @@ pub(super) fn edit_sequence(
                         Align2::LEFT_CENTER,
                         TYPES[item.kind()],
                         bold(14.),
-                        if selected { GREEN } else { TEXT },
+                        if selected { ACCENT } else { TEXT },
                     );
                     let description = item.description();
                     let start = node + vec2(166., 0.);
@@ -923,7 +923,7 @@ pub(super) fn edit_sequence(
                         Align2::CENTER_CENTER,
                         "•••",
                         bold(13.),
-                        if more.hovered() { GREEN } else { MUTED },
+                        if more.hovered() { ACCENT } else { MUTED },
                     );
                     if row
                         .dnd_hover_payload::<Drag>()
@@ -934,7 +934,7 @@ pub(super) fn edit_sequence(
                         let y = if after { r.bottom() } else { r.top() };
                         p.line_segment(
                             [pos2(r.left(), y), pos2(r.right(), y)],
-                            Stroke::new(2_f32, GREEN),
+                            Stroke::new(2_f32, ACCENT),
                         );
                         if let Some(payload) = row.dnd_release_payload::<Drag>() {
                             let gap = index + usize::from(after);

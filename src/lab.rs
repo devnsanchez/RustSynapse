@@ -126,7 +126,7 @@ fn step_preview(
     let total = duration * u64::from(loops);
     ui.add(
         ProgressBar::new(elapsed.unwrap_or_default() as f32 / total as f32)
-            .fill(GREEN)
+            .fill(ACCENT)
             .desired_height(4.),
     );
     ui.horizontal_wrapped(|ui| {
@@ -134,7 +134,7 @@ fn step_preview(
         for (i, s) in steps.iter().enumerate().skip(first).take(6) {
             let on = Some(i) == active;
             Frame::new()
-                .fill(if on { GREEN_BG } else { FIELD })
+                .fill(if on { SELECTED } else { FIELD })
                 .corner_radius(6)
                 .inner_margin(Margin::symmetric(10, 6))
                 .show(ui, |ui| {
@@ -144,7 +144,7 @@ fn step_preview(
                     }
                     ui.label(
                         RichText::new(format!("{:02}   {short}", i + 1)).color(if on {
-                            GREEN
+                            ACCENT
                         } else {
                             TEXT
                         }),
@@ -320,7 +320,7 @@ impl Lab {
                 ui.add(Label::new(RichText::new(&description).font(bold(15.))).truncate()).on_hover_text(description);
             });
             if self.matched==Some(self.selected_route){
-                ui.colored_label(GREEN,"Déclencheur reçu. L’action du profil reste simulée.");
+                ui.colored_label(SUCCESS,"Déclencheur reçu. L’action du profil reste simulée.");
             }else{
                 ui.label(hint("Choisis une affectation ou appuie sur sa commande dans cette fenêtre. Les touches système peuvent être interceptées par Windows."));
             }
@@ -474,10 +474,10 @@ impl Control {
                             let ui=&mut cols[i];
                             let active=lab.running.as_ref().is_some_and(|r|r.0==i);
                             let pass=lab.status[i]==Some(true);
-                            let color=if active||pass{GREEN}else if lab.status[i]==Some(false){RED}else{MUTED};
+                            let color=if active||pass{SUCCESS}else if lab.status[i]==Some(false){RED}else{MUTED};
                             let (area,_)=ui.allocate_exact_size(vec2(ui.available_width(),106.),Sense::hover());
                             let p=ui.painter();
-                            p.rect_filled(area,7,if active||pass{GREEN_BG}else{RAIL});
+                            p.rect_filled(area,7,if active||pass{SELECTED}else{RAIL});
                             let top=area.center_top();
                             p.text(top+vec2(0.,22.),Align2::CENTER_CENTER,*label,bold(16.),TEXT);
                             p.text(top+vec2(0.,52.),Align2::CENTER_CENTER,if active{lab.observed.as_str()}else{out},FontId::monospace(19.),color);
@@ -489,7 +489,7 @@ impl Control {
                         ui.label(hint(signal.label()));
                     }
                     match &lab.message{
-                        Some(Ok(s))=>{ui.colored_label(GREEN,s);}
+                        Some(Ok(s))=>{ui.colored_label(SUCCESS,s);}
                         Some(Err(e))=>{ui.colored_label(RED,e);}
                         None=>{ui.label(hint("Seules les séquences de test s’exécutent. Échap ou le changement de fenêtre interrompt l’essai."));}
                     }

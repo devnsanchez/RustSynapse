@@ -13,13 +13,13 @@ fn rule_row(ui: &mut Ui, index: usize, rule: &Rule, selected: bool) -> bool {
     let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 57.), Sense::click());
     let p = ui.painter();
     if selected || response.hovered() || response.has_focus() {
-        p.rect_filled(r, 4, if selected { GREEN_BG } else { FIELD });
+        p.rect_filled(r, 4, if selected { SELECTED } else { FIELD });
     }
     if selected {
         p.rect_filled(
             Rect::from_min_size(r.min + vec2(0., 8.), vec2(3., 41.)),
             2,
-            GREEN,
+            ACCENT,
         );
     }
     p.text(
@@ -27,7 +27,7 @@ fn rule_row(ui: &mut Ui, index: usize, rule: &Rule, selected: bool) -> bool {
         Align2::CENTER_CENTER,
         "\u{E945}",
         glyph(16.),
-        if selected { GREEN } else { MUTED },
+        if selected { ACCENT } else { MUTED },
     );
     let clip = p.with_clip_rect(Rect::from_min_max(
         r.min + vec2(39., 0.),
@@ -42,7 +42,7 @@ fn rule_row(ui: &mut Ui, index: usize, rule: &Rule, selected: bool) -> bool {
             &rule.name
         },
         bold(15.),
-        if selected { GREEN } else { TEXT },
+        if selected { ACCENT } else { TEXT },
     );
     let count = sequence_count(&rule.sequence);
     let summary = if rule.draft() {
@@ -97,22 +97,22 @@ fn keys_illustration(ui: &mut Ui) {
         }
     }
     let clock = pos2(center, y);
-    p.circle_filled(clock, 24., GREEN_BG);
-    p.circle_stroke(clock, 15., Stroke::new(1.6_f32, GREEN));
-    p.line_segment([clock - vec2(0., 10.), clock], Stroke::new(1.8_f32, GREEN));
-    p.line_segment([clock, clock + vec2(7., 4.)], Stroke::new(1.8_f32, GREEN));
+    p.circle_filled(clock, 24., SELECTED);
+    p.circle_stroke(clock, 15., Stroke::new(1.6_f32, ACCENT));
+    p.line_segment([clock - vec2(0., 10.), clock], Stroke::new(1.8_f32, ACCENT));
+    p.line_segment([clock, clock + vec2(7., 4.)], Stroke::new(1.8_f32, ACCENT));
     p.text(
         clock + vec2(0., 30.),
         Align2::CENTER_TOP,
         "150 ms",
         bold(13.),
-        GREEN,
+        ACCENT,
     );
     for sign in [-1., 1.] {
         let x = center + sign * offset * 0.48;
         let end = pos2(x + 2., y);
         for dy in [-3.5, 3.5] {
-            p.line_segment([end - vec2(4., dy), end], Stroke::new(1.5_f32, GREEN));
+            p.line_segment([end - vec2(4., dy), end], Stroke::new(1.5_f32, ACCENT));
         }
     }
 }
@@ -129,7 +129,7 @@ fn starter_row(ui: &mut Ui, title: &str, note: &str, index: usize) -> bool {
         Align2::CENTER_CENTER,
         ["\u{E8C8}", "\u{E8E3}", "\u{E8D2}", "\u{E7A7}"][index],
         glyph(18.),
-        if hover { GREEN } else { MUTED },
+        if hover { ACCENT } else { MUTED },
     );
     p.text(
         r.min + vec2(48., 11.),
@@ -150,7 +150,7 @@ fn starter_row(ui: &mut Ui, title: &str, note: &str, index: usize) -> bool {
         Align2::CENTER_CENTER,
         "\u{E76C}",
         glyph(13.),
-        if hover { GREEN } else { MUTED },
+        if hover { ACCENT } else { MUTED },
     );
     response
         .on_hover_cursor(CursorIcon::PointingHand)
@@ -316,10 +316,10 @@ impl Control {
             .add_enabled_ui(can_add, |ui| {
                 let text = RichText::new("+  Ajouter une macro")
                     .font(bold(14.))
-                    .color(GREEN);
+                    .color(ACCENT);
                 ui.add_sized(
                     [ui.available_width(), 36.],
-                    Button::new(text).fill(GREEN_BG).corner_radius(4),
+                    Button::new(text).fill(SELECTED).corner_radius(4),
                 )
             })
             .inner

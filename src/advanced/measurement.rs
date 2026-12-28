@@ -412,7 +412,7 @@ impl Control {
                     let remaining = end.saturating_duration_since(now).as_secs_f32();
                     let moving = matches!(s.phase, Phase::Moving(_));
                     let (message, duration, color) = if moving {
-                        (format!("Va jusqu’au second repère puis reste immobile · {:.0} s", remaining.ceil()), RECORD, GREEN)
+                        (format!("Va jusqu’au second repère puis reste immobile · {:.0} s", remaining.ceil()), RECORD, ACCENT)
                     } else {
                         (format!("Place la souris au premier repère · {:.0} s", remaining.ceil()), s.preparation(), GOLD)
                     };
@@ -432,7 +432,7 @@ impl Control {
                 Phase::Finished(result) => {
                     match result {
                         Ok(e) => {
-                            ui.label(title(format!("{:.0} DPI mesurés    /    {:+.1} %", e.measured, e.error_percent), 22.).color(GREEN));
+                            ui.label(title(format!("{:.0} DPI mesurés    /    {:+.1} %", e.measured, e.error_percent), 22.).color(ACCENT));
                             if e.suggested == s.target() {
                                 ui.label("La valeur lue est déjà la plus proche au pas de 50 DPI.");
                             } else {

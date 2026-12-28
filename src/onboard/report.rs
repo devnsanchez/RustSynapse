@@ -88,13 +88,13 @@ impl Control {
                             let response=ui.add(Label::new(label).sense(Sense::click()))
                                 .on_hover_cursor(CursorIcon::PointingHand)
                                 .on_hover_text(format!("Relire et configurer en mémoire · {} · {}",row.label,layer(shifted)));
-                            if response.hovered(){ui.painter().hline(response.rect.x_range(),response.rect.bottom(),Stroke::new(1.0_f32,GREEN));}
+                            if response.hovered(){ui.painter().hline(response.rect.x_range(),response.rect.bottom(),Stroke::new(1.0_f32,ACCENT));}
                             if response.clicked(){ memory=Some(Target{device:Device::Mouse,id:row.id,shifted}); }
                             response
                         }else{ui.label(label)};
                         if let Some(old) = &row.previous {response.on_hover_text(format!("Référence · {old}"));}
                     }
-                    if row.layers_verified {ui.colored_label(GREEN, "Confirmées");}
+                    if row.layers_verified {ui.colored_label(SUCCESS, "Confirmées");}
                     else {ui.colored_label(GOLD, "Incertaines");}
                     ui.end_row();
                 }

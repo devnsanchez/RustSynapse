@@ -86,7 +86,7 @@ impl Desktop {
         let native = |c: egui::Color32| Color::from_rgb(c.r(), c.g(), c.b());
         let attributes = egui_winit::create_winit_window_attributes(&self.ctx, builder.clone())
             .with_theme(Some(winit::window::Theme::Dark))
-            .with_title_background_color(Some(native(theme::PANEL)))
+            .with_title_background_color(Some(native(theme::BG)))
             .with_title_text_color(native(theme::TEXT))
             .with_border_color(Some(native(theme::LINE)));
         let window = Rc::new(events.create_window(attributes)?);

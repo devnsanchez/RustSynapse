@@ -5,7 +5,7 @@ pub(crate) fn tab(ui: &mut Ui, label: &str, active: bool) -> Response {
     let response = ui
         .add(
             Button::new(RichText::new(label).font(bold(14.)).color(if active {
-                GREEN
+                ACCENT
             } else {
                 MUTED
             }))
@@ -17,7 +17,7 @@ pub(crate) fn tab(ui: &mut Ui, label: &str, active: bool) -> Response {
         let r = response.rect.shrink2(vec2(5., 0.));
         ui.painter().line_segment(
             [r.left_bottom(), r.right_bottom()],
-            Stroke::new(2_f32, if active { GREEN } else { LINE }),
+            Stroke::new(2_f32, if active { ACCENT } else { LINE }),
         );
     }
     response
@@ -30,7 +30,7 @@ pub(crate) fn keyboard_photo(ui: &mut Ui, model: Model, max_width: f32) -> Board
     let height = ((width - 12.).min(max_width) / model.aspect() + 12.).min(max_height);
     let (area, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let board = Board::fit(model, area.shrink(6.));
-    ui.painter().rect_filled(area, 6, Color32::from_gray(17));
+    ui.painter().rect_filled(area, 6, BG);
     board.paint(ui.painter(), &[], None);
     board
 }
@@ -48,7 +48,7 @@ pub(crate) fn key_face(
     let unit = r.height().min(r.width());
     if model == Model::Huntsman {
         // Preserve the actual legends, including the second and third symbols.
-        if selected || fg == GREEN || bg == LINE {
+        if selected || fg == ACCENT || bg == LINE {
             let width = if selected { 2_f32 } else { 1_f32 };
             p.rect_stroke(
                 r.expand(1.),
@@ -59,7 +59,14 @@ pub(crate) fn key_face(
             p.rect_stroke(
                 r,
                 3,
-                Stroke::new(width, if selected || fg == GREEN { GREEN } else { TEXT }),
+                Stroke::new(
+                    width,
+                    if selected || fg == ACCENT {
+                        ACCENT
+                    } else {
+                        TEXT
+                    },
+                ),
                 StrokeKind::Inside,
             );
         }
@@ -81,11 +88,11 @@ pub(crate) fn key_face(
             Color32::from_rgba_unmultiplied(bg.r(), bg.g(), bg.b(), 207)
         },
     );
-    if selected || fg == GREEN {
+    if selected || fg == ACCENT {
         p.rect_stroke(
             r,
             3,
-            Stroke::new(if selected { 2_f32 } else { 1. }, GREEN),
+            Stroke::new(if selected { 2_f32 } else { 1. }, ACCENT),
             StrokeKind::Inside,
         );
     }
@@ -162,7 +169,7 @@ pub(crate) fn diagram(
     let height = (width * 0.41).clamp(225., 248.);
     let (r, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let p = ui.painter().with_clip_rect(r);
-    p.rect_filled(r, 6, Color32::from_gray(17));
+    p.rect_filled(r, 6, BG);
     if light.brightness > 0 && light.effect != rustsynapse::Effect::Off {
         let mut glow = Mesh::default();
         glow.colored_vertex(r.center(), preview::lamp(light, 0.).gamma_multiply(0.33));
@@ -190,17 +197,17 @@ pub(crate) fn diagram(
         let response = label.union(dot);
         let hover = source.enabled && (response.hovered() || focused);
         if source.active || hover {
-            p.rect_filled(rect, 5, if source.active { GREEN_BG } else { FIELD });
+            p.rect_filled(rect, 5, if source.active { SELECTED } else { FIELD });
         }
         let ink = if source.active || hover {
-            GREEN
+            ACCENT
         } else if source.enabled {
             TEXT
         } else {
             MUTED
         };
         let edge = if source.active || hover {
-            GREEN
+            ACCENT
         } else if source.enabled {
             MUTED
         } else {

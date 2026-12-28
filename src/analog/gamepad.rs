@@ -31,7 +31,7 @@ fn physical_profiles(ui: &mut Ui) {
         (
             "Fn + Début",
             "Vert",
-            GREEN,
+            Color32::from_rgb(101, 223, 136),
             "Saisie d’usine · répète pour revenir au profil précédent",
         ),
         ("Fn + Inser", "Blanc", TEXT, "Dernier profil Synapse"),
@@ -129,7 +129,7 @@ impl Gamepad {
                     action = Some(Request::ModeRead);
                 }
                 if self.verified {
-                    ui.colored_label(GREEN, "Mode vérifié.");
+                    ui.colored_label(SUCCESS, "Mode vérifié.");
                 }
             });
         }

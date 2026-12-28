@@ -5,8 +5,9 @@ pub fn data(size: u32) -> IconData {
     let ico = include_bytes!("../assets/RustSynapse.ico");
     let count = u16::from_le_bytes([ico[4], ico[5]]) as usize;
     // The width and height bytes of a 256-pixel ICO frame are both zero.
-    let entry = ico[6..6 + 16 * count]
-        .chunks_exact(16)
+    let (entries, _) = ico[6..6 + 16 * count].as_chunks::<16>();
+    let entry = entries
+        .iter()
         .find(|e| e[..2] == [size as u8; 2])
         .expect("missing RustSynapse icon size");
     let len = u32::from_le_bytes(entry[8..12].try_into().unwrap()) as usize;

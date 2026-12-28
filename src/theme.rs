@@ -1,17 +1,19 @@
 use egui::*;
 
 // The interface accent is independent of the RGB values sent to devices.
-pub const BG: Color32 = Color32::from_gray(20);
+pub const BG: Color32 = Color32::from_rgb(17, 20, 25);
 pub const RAIL: Color32 = BG;
-pub const PANEL: Color32 = Color32::from_gray(29);
-pub const FIELD: Color32 = Color32::from_gray(42);
-pub const LINE: Color32 = Color32::from_gray(55);
-pub const BORDER: Color32 = Color32::from_gray(149);
-pub const FOCUS: Color32 = Color32::from_gray(229);
-pub const TEXT: Color32 = Color32::from_gray(245);
-pub const MUTED: Color32 = Color32::from_gray(181);
-pub const GREEN: Color32 = Color32::from_rgb(101, 223, 136);
-pub const GREEN_BG: Color32 = Color32::from_rgb(34, 52, 47);
+pub const PANEL: Color32 = Color32::from_rgb(25, 29, 35);
+pub const FIELD: Color32 = Color32::from_rgb(36, 42, 50);
+pub const LINE: Color32 = Color32::from_rgb(48, 55, 64);
+pub const BORDER: Color32 = Color32::from_rgb(135, 149, 165);
+pub const FOCUS: Color32 = Color32::from_rgb(200, 229, 255);
+pub const TEXT: Color32 = Color32::from_rgb(242, 245, 248);
+pub const MUTED: Color32 = Color32::from_rgb(170, 181, 194);
+pub const ACCENT: Color32 = Color32::from_rgb(146, 200, 246);
+pub const ON_ACCENT: Color32 = Color32::from_rgb(16, 27, 37);
+pub const SELECTED: Color32 = Color32::from_rgb(40, 50, 60);
+pub const SUCCESS: Color32 = Color32::from_rgb(121, 220, 177);
 pub const GOLD: Color32 = Color32::from_rgb(255, 209, 128);
 pub const RED: Color32 = Color32::from_rgb(255, 157, 159);
 
@@ -51,8 +53,8 @@ pub fn setup(ctx: &Context) {
     v.extreme_bg_color = BG;
     v.override_text_color = Some(TEXT);
     v.text_cursor.stroke.color = FOCUS;
-    v.selection.bg_fill = Color32::from_rgb(36, 105, 54);
-    v.selection.stroke = Stroke::new(1_f32, GREEN);
+    v.selection.bg_fill = SELECTED;
+    v.selection.stroke = Stroke::new(1_f32, ACCENT);
     v.widgets.noninteractive.bg_stroke = Stroke::new(1_f32, LINE);
     v.widgets.inactive.weak_bg_fill = FIELD;
     v.widgets.inactive.bg_fill = FIELD;
@@ -60,12 +62,14 @@ pub fn setup(ctx: &Context) {
     v.widgets.hovered.weak_bg_fill = LINE;
     v.widgets.hovered.bg_stroke = Stroke::new(1_f32, MUTED);
     v.widgets.hovered.bg_fill = LINE;
-    v.widgets.hovered.fg_stroke = Stroke::new(1.5_f32, GREEN);
-    v.widgets.active.weak_bg_fill = GREEN_BG;
-    v.widgets.active.bg_fill = GREEN_BG;
-    v.widgets.active.bg_stroke = Stroke::new(1_f32, GREEN);
-    v.hyperlink_color = GREEN;
-    v.widgets.active.fg_stroke = Stroke::new(1.5_f32, GREEN);
+    v.widgets.hovered.fg_stroke = Stroke::new(1.5_f32, ACCENT);
+    v.widgets.active.weak_bg_fill = SELECTED;
+    v.widgets.active.bg_fill = SELECTED;
+    v.widgets.active.bg_stroke = Stroke::new(1_f32, ACCENT);
+    v.hyperlink_color = ACCENT;
+    v.widgets.active.fg_stroke = Stroke::new(1.5_f32, ACCENT);
+    // Match the native dark title bar even when Windows switches theme.
+    ctx.set_theme(Theme::Dark);
     ctx.set_visuals(v);
     ctx.global_style_mut(|s| {
         s.spacing.item_spacing = vec2(8., 7.);
@@ -124,7 +128,7 @@ pub fn selection(ui: &Ui, response: &Response, active: bool, horizontal: bool) {
     let r = response.rect;
     if active || response.hovered() {
         ui.painter()
-            .rect_filled(r, 6, if active { GREEN_BG } else { FIELD });
+            .rect_filled(r, 6, if active { SELECTED } else { FIELD });
     }
     if active {
         let mark = if horizontal {
@@ -132,16 +136,16 @@ pub fn selection(ui: &Ui, response: &Response, active: bool, horizontal: bool) {
         } else {
             Rect::from_center_size(r.left_center() + vec2(1., 0.), vec2(2., 14.))
         };
-        ui.painter().rect_filled(mark, 1, GREEN);
+        ui.painter().rect_filled(mark, 1, ACCENT);
     }
     focus_ring(ui, response);
 }
 pub fn btn(ui: &mut Ui, label: &str, primary: bool) -> Response {
-    let c = if primary { BG } else { TEXT };
+    let c = if primary { ON_ACCENT } else { TEXT };
     let response = ui.add(
         Button::new(RichText::new(label).font(bold(14.)).color(c))
             .min_size(vec2(0., 36.))
-            .fill(if primary { GREEN } else { FIELD })
+            .fill(if primary { ACCENT } else { FIELD })
             .stroke(Stroke::NONE)
             .corner_radius(6),
     );
@@ -150,23 +154,20 @@ pub fn btn(ui: &mut Ui, label: &str, primary: bool) -> Response {
 }
 #[cfg(test)]
 #[test]
-fn window_surfaces_and_focus_are_neutral() {
+fn window_surfaces_and_focus_follow_the_suite_palette() {
     let ctx = Context::default();
     setup(&ctx);
+    assert_eq!(ctx.options(|o| o.theme_preference), ThemePreference::Dark);
     let v = &ctx.global_style().visuals;
-    for color in [
-        v.panel_fill,
-        v.window_fill,
-        v.window_stroke.color,
-        v.widgets.inactive.bg_fill,
-        v.widgets.inactive.bg_stroke.color,
-        v.text_cursor.stroke.color,
-        FOCUS,
-        TEXT,
-        MUTED,
-    ] {
-        assert_eq!(color, Color32::from_gray(color.g()));
-    }
+    assert_eq!(v.panel_fill, Color32::from_rgb(17, 20, 25));
+    assert_eq!(v.window_fill, Color32::from_rgb(25, 29, 35));
+    assert_eq!(v.window_stroke.color, LINE);
+    assert_eq!(v.widgets.inactive.bg_fill, FIELD);
+    assert_eq!(v.widgets.inactive.bg_stroke.color, BORDER);
+    assert_eq!(v.text_cursor.stroke.color, FOCUS);
+    assert_eq!(v.hyperlink_color, Color32::from_rgb(146, 200, 246));
+    assert_eq!(v.selection.bg_fill, SELECTED);
+    assert_ne!(ACCENT, SUCCESS);
 }
 
 #[cfg(test)]
@@ -180,22 +181,22 @@ fn navigation_and_primary_button_have_distinct_readable_focus() {
         let (a, b) = (luminance(a), luminance(b));
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
-    for surface in [BG, PANEL, FIELD, LINE, GREEN_BG] {
+    for surface in [BG, PANEL, FIELD, LINE, SELECTED] {
         assert!(contrast(FOCUS, surface) >= 3.);
-        assert!(contrast(GREEN, surface) >= 4.5);
+        assert!(contrast(ACCENT, surface) >= 4.5);
         assert!(contrast(MUTED, surface) >= 4.5);
     }
-    assert!(contrast(BG, GREEN) >= 3.);
-    assert_ne!(FOCUS, GREEN);
+    assert!(contrast(ON_ACCENT, ACCENT) >= 4.5);
+    assert_ne!(FOCUS, ACCENT);
 }
 pub fn choice(ui: &mut Ui, label: &str, selected: bool, width: f32) -> Response {
-    let c = if selected { GREEN } else { TEXT };
+    let c = if selected { ACCENT } else { TEXT };
     let response = ui.add_sized(
         vec2(width, 36.),
         Button::new(RichText::new(label).color(c).font(bold(14.)))
-            .fill(if selected { GREEN_BG } else { FIELD })
+            .fill(if selected { SELECTED } else { FIELD })
             .corner_radius(6)
-            .stroke(Stroke::new(1_f32, if selected { GREEN } else { BORDER })),
+            .stroke(Stroke::new(1_f32, if selected { ACCENT } else { BORDER })),
     );
     focus_ring(ui, &response);
     response.on_hover_cursor(CursorIcon::PointingHand)

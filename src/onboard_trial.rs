@@ -168,7 +168,7 @@ impl Trial {
                     }else if self.pulse.is_some(){"F23 reçu. Relâche les boutons. Restauration et contrôle des deux couches…"}else{"Restauration et vérification des boutons…"});
                 }else if let Some(start)=self.since{
                     let left=LIMIT.saturating_sub(start.elapsed()).as_secs();
-                    ui.colored_label(GREEN,"PRÊT");
+                    ui.colored_label(SUCCESS,"PRÊT");
                     if keyboard {
                         if self.shifted {
                             ui.label(title("Maintiens Fn et appuie une fois sur F7.",21.));

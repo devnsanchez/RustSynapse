@@ -110,7 +110,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         r,
         7,
         PANEL,
-        Stroke::new(1_f32, if hover { GREEN } else { LINE }),
+        Stroke::new(1_f32, if hover { ACCENT } else { LINE }),
         StrokeKind::Inside,
     );
     let visual = Rect::from_min_max(r.min + vec2(16., 38.), r.right_bottom() - vec2(16., 89.));
@@ -125,7 +125,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         );
     }
     let live = reading.is_some();
-    let color = if live { GREEN } else { GOLD };
+    let color = if live { SUCCESS } else { GOLD };
     if let Some(rgb) = reading.and_then(|r| r.rgb) {
         let col = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
         let pos = r.left_bottom() + vec2(20., -3.);
@@ -160,7 +160,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         p.rect_filled(
             Rect::from_min_size(br.min + vec2(2., 2.), vec2(b as f32 * 0.16, 7.)),
             1,
-            if b < 15 { GOLD } else { GREEN },
+            if b < 15 { GOLD } else { SUCCESS },
         );
         let prefix = if reading.and_then(|r| r.charging) == Some(true) {
             "Charge · "
@@ -210,7 +210,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         Align2::CENTER_CENTER,
         "\u{E76C}",
         glyph(15.),
-        if hover { GREEN } else { MUTED },
+        if hover { ACCENT } else { MUTED },
     );
     focus_ring(ui, &resp);
     let action = if live {
@@ -313,15 +313,15 @@ impl Control {
         let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 76.), Sense::click());
         let p = ui.painter();
         let hover = resp.hovered() || resp.has_focus();
-        let accent = if hover { GREEN } else { TEXT };
+        let accent = if hover { ACCENT } else { TEXT };
         p.rect_filled(r, 9, if hover { FIELD } else { RAIL });
-        p.circle_filled(r.left_center() + vec2(36., 0.), 18., GREEN_BG);
+        p.circle_filled(r.left_center() + vec2(36., 0.), 18., SELECTED);
         p.text(
             r.left_center() + vec2(36., 0.),
             Align2::CENTER_CENTER,
             "\u{E9D9}",
             glyph(18.),
-            GREEN,
+            ACCENT,
         );
         p.text(
             r.left_center() + vec2(70., -11.),
@@ -343,14 +343,14 @@ impl Control {
             Align2::RIGHT_CENTER,
             "Ouvrir",
             bold(14.),
-            GREEN,
+            ACCENT,
         );
         p.text(
             r.right_center() - vec2(24., 0.),
             Align2::CENTER_CENTER,
             "\u{E76C}",
             glyph(14.),
-            GREEN,
+            ACCENT,
         );
         focus_ring(ui, &resp);
         resp.widget_info(|| {
@@ -365,7 +365,7 @@ impl Control {
         panel().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(RichText::new("\u{E790}").font(glyph(20.)).color(GREEN));
+                ui.label(RichText::new("\u{E790}").font(glyph(20.)).color(ACCENT));
                 ui.label(title("Éclairage synchronisé", 19.));
                 let mask = std::array::from_fn(|i| available[i] && self.sync.selected[i]);
                 self.power_controls(ui, mask);
@@ -522,7 +522,7 @@ impl Control {
                         ui.label(hint(format!("1532:{:04X}    × {}",item.pid,item.count)));
                     });
                     if let Some(r)=self.by_pid(item.pid) {
-                        ui.colored_label(GREEN,status(r));
+                        ui.colored_label(SUCCESS,status(r));
                         for why in &r.warnings {ui.colored_label(GOLD,why);}
                         if r.pid==0x007d {ui.label(hint("Récepteur sans fil. Les affectations Windows restent disponibles. Les deux couches de la mémoire ne sont pas distinguées par ce récepteur."));}
                     } else if !item.supported {
@@ -610,7 +610,7 @@ fn memory_table(ui: &mut Ui, id: &str, rows: &[serde_json::Value], keyboard: boo
                                 let n = row["press"].as_u64().unwrap_or_default();
                                 ui.label(format!("{},{} mm", n / 10, n % 10));
                                 if row["rapid"] == true {
-                                    ui.colored_label(GREEN, "Actif");
+                                    ui.colored_label(SUCCESS, "Actif");
                                 } else {
                                     ui.label(hint("Inactif"));
                                 }

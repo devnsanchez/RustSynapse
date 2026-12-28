@@ -1,4 +1,4 @@
-//! RustPilot checks at startup and handles manual installation requests.
+//! Automatic and manual checks use the same local RustPilot assistant.
 use egui::Ui;
 use std::{
     os::windows::process::CommandExt,
@@ -8,6 +8,7 @@ use std::{
 };
 use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
 
+const INTERVAL: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 const RELEASES: &str = "https://github.com/devnsanchez/RustSynapse/releases";
 const UNAVAILABLE: &str =
     "Assistant indisponible. Consulte les versions sur GitHub dans le menu Mises à jour.";
@@ -31,6 +32,8 @@ fn assistant(startup: bool, path: PathBuf) -> Command {
     let mut command = Command::new(path);
     command
         .args(["update", "rustsynapse"])
+        .env_remove("RUSTPILOT_BATCH_V1")
+        .env_remove("RUSTPILOT_CLOSED_ONLY")
         .creation_flags(CREATE_NO_WINDOW);
     if startup {
         command
@@ -53,10 +56,18 @@ fn installed(startup: bool) -> Option<Command> {
 }
 
 #[cfg(not(test))]
-pub fn check_on_startup() {
-    if let Some(mut command) = installed(true) {
-        let _ = command.spawn();
-    }
+pub fn start_checks() {
+    // Stay independent of redraws while the main window is in the tray.
+    let _ = std::thread::Builder::new()
+        .name("rustsynapse-updates".into())
+        .spawn(|| {
+            loop {
+                if let Some(mut command) = installed(true) {
+                    let _ = command.status();
+                }
+                std::thread::sleep(INTERVAL);
+            }
+        });
 }
 
 fn start() -> bool {
@@ -133,6 +144,7 @@ mod tests {
     #[test]
     fn only_the_automatic_check_sets_the_child_startup_flag() {
         use std::ffi::OsStr;
+        assert_eq!(INTERVAL.as_secs(), 21_600);
         let flag = OsStr::new("RUSTPILOT_UPDATE_STARTUP");
         for startup in [false, true] {
             let command = assistant(
@@ -143,6 +155,9 @@ mod tests {
             assert!(command.get_args().eq(["update", "rustsynapse"]));
             let value = command.get_envs().find(|(k, _)| *k == flag).unwrap().1;
             assert_eq!(value, startup.then_some(OsStr::new("1")));
+            for key in ["RUSTPILOT_BATCH_V1", "RUSTPILOT_CLOSED_ONLY"] {
+                assert!(command.get_envs().any(|(k, v)| k == key && v.is_none()));
+            }
         }
     }
 

@@ -1,10 +1,12 @@
-# RustSynapse 0.10.6 pour Windows x64
+# RustSynapse 0.10.7 pour Windows x64
 
 Version locale indépendante de Razer, développée à partir des [sources de RustSynapse 0.3.0](https://github.com/Drumkill/RustSynapse/tree/v0.3.0). Installe le [MSI Windows x64](https://github.com/devnsanchez/RustSynapse/releases/latest) et ouvre **RustSynapse** depuis Démarrer. Les fonctions clavier et souris ne demandent aucun compte ni pilote supplémentaire. La sortie Xbox facultative nécessite un bus ViGEm déjà opérationnel. RustSynapse ne l’installe pas et ne l’active pas.
 
+Le fond graphite et les commandes bleu clair reprennent les couleurs de la suite. Ils restent indépendants des effets lumineux et des couleurs envoyées à tes appareils.
+
 ## Mises à jour
 
-Au démarrage normal, RustPilot vérifie en arrière-plan si une nouvelle version est disponible sur GitHub. Tu peux alors installer la version Windows déjà compilée en un clic. L’aperçu AZERTY ne déclenche aucune vérification.
+Au démarrage normal puis toutes les six heures, RustPilot vérifie en arrière-plan la dernière version stable publiée sur GitHub. Seule une version plus récente déclenche une notification. Tu peux alors installer la version Windows déjà compilée en un clic. L’aperçu AZERTY ne déclenche aucune vérification.
 
 Choisis **Profils → Mettre à jour** ou **Mises à jour → Mettre à jour** en bas de la fenêtre. RustSynapse utilise en priorité l’assistant installé avec RustApps. Une fois la mise à jour acceptée, il attend la fin des opérations et la sauvegarde des réglages avant de redémarrer. Ferme aussi l’aperçu AZERTY s’il est ouvert. Si l’assistant est absent, le même menu donne accès aux [versions sur GitHub](https://github.com/devnsanchez/RustSynapse/releases).
 

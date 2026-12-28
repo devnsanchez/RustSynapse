@@ -300,7 +300,7 @@ impl Control {
                     if ui
                         .add_enabled(
                             !recording(ui.ctx()),
-                            Button::new(RichText::new("Activer les raccourcis").color(GREEN))
+                            Button::new(RichText::new("Activer les raccourcis").color(ACCENT))
                                 .frame(false),
                         )
                         .clicked()

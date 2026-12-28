@@ -193,7 +193,7 @@ impl Control {
                 crate::product::thumbnail(ui,Some(0x02a6),egui::vec2(86.,43.));
                 ui.label(title("Doubles actions et manette",18.));
                 if running{
-                    ui.colored_label(GREEN,"Session activée");
+                    ui.colored_label(SUCCESS,"Session activée");
                     if btn(ui,"Arrêter",false).clicked(){self.live.stop();}
                 }else if ui.add_enabled_ui(!busy,|ui|ui.link("Essayer F7")).inner.clicked()&&let Err(e)=self.start_depth_test(){self.notice=Some(Err(e));}
             });

@@ -336,8 +336,8 @@ impl Editor {
                         let response = ui
                             .add_enabled(
                                 enabled,
-                                Button::new(RichText::new(caption).font(bold(14.)).color(GREEN))
-                                    .fill(GREEN_BG)
+                                Button::new(RichText::new(caption).font(bold(14.)).color(ACCENT))
+                                    .fill(SELECTED)
                                     .min_size(vec2(88., 32.)),
                             )
                             .on_hover_text("Modifier la sélection dans la scène locale")

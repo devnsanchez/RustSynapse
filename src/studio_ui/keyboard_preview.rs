@@ -76,7 +76,7 @@ impl KeyboardPreview {
                 ui.add_space(4.);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y=1.;
-                    ui.label(cap("RUSTSYNAPSE    /    AZERTY FR").color(GREEN));
+                    ui.label(cap("RUSTSYNAPSE    /    AZERTY FR").color(ACCENT));
                     ui.label(title("Huntsman V3 Pro",23.));
                 });
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -124,7 +124,7 @@ impl KeyboardPreview {
             });
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label(cap("APERÇU").color(GREEN));
+                ui.label(cap("APERÇU").color(ACCENT));
                 ui.label(hint("Les essais restent dans cette fenêtre. Ton profil et tes périphériques sont préservés."));
             });
         });

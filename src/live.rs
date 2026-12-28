@@ -204,7 +204,7 @@ impl Editor {
                     if !t.focused {
                         ui.label("Clique dans le fond de cette fenêtre, F7 relâchée.");
                     } else {
-                        ui.colored_label(GREEN, "PRÊT");
+                        ui.colored_label(SUCCESS, "PRÊT");
                         ui.label(title("Enfonce lentement F7 jusqu’en bas.", 20.));
                         ui.label("Garde la touche enfoncée une seconde, puis relâche-la.");
                     }

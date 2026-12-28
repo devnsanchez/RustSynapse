@@ -885,7 +885,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     #[cfg(not(test))]
     if !preview && std::env::args_os().nth(1).is_none() {
-        updates::check_on_startup();
+        updates::start_checks();
     }
     desktop::run(preview)
 }

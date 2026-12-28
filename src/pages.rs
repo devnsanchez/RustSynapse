@@ -23,7 +23,7 @@ fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: 
         Align2::LEFT_CENTER,
         icon,
         glyph(16.),
-        if selected { GREEN } else { color },
+        if selected { ACCENT } else { color },
     );
     p.galley(
         r.left_center() + vec2(offset + 25., -text.size().y * 0.5),
@@ -31,7 +31,7 @@ fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: 
         color,
     );
     if active {
-        p.circle_filled(r.right_top() + vec2(-9., 13.), 3., GREEN);
+        p.circle_filled(r.right_top() + vec2(-9., 13.), 3., ACCENT);
     }
     resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
@@ -44,7 +44,7 @@ fn utility(ui: &mut Ui, icon: &str, tip: &str, selected: bool) -> bool {
         Align2::CENTER_CENTER,
         icon,
         glyph(17.),
-        if selected { GREEN } else { TEXT },
+        if selected { ACCENT } else { TEXT },
     );
     resp.on_hover_text(tip)
         .on_hover_cursor(CursorIcon::PointingHand)
@@ -254,14 +254,14 @@ impl Control {
                     self.updates.menu(ui, &mut self.notice);
                     ui.separator();
                     if self.streaming {
-                        ui.colored_label(GREEN,format!("Studio   /   {}",self.motion.label()));
+                        ui.colored_label(ACCENT,format!("Studio   /   {}",self.motion.label()));
                         if btn(ui,"Arrêter l’animation",false).clicked(){self.stop_stream();}
                     }
                     if let Some(e) = &self.load_error {
                         ui.colored_label(RED, e);
                     } else if let Some(msg) = &self.notice {
                         let (c, text) = match msg {
-                            Ok(m) => (GREEN, m),
+                            Ok(m) => (SUCCESS, m),
                             Err(m) => (RED, m),
                         };
                         let dismiss = ui.small_button("×").on_hover_text("Masquer").clicked();
@@ -442,13 +442,13 @@ impl Control {
                                 if active && previous != Some(i) {
                                     response.scroll_to_me(None);
                                 }
-                                let color = if active { GREEN } else { TEXT };
+                                let color = if active { ACCENT } else { TEXT };
                                 paint.text(
                                     r.left_center() + vec2(21., 0.),
                                     Align2::CENTER_CENTER,
                                     if p.desktop { "\u{E80F}" } else { "\u{E8B7}" },
                                     glyph(16.),
-                                    if active { GREEN } else { MUTED },
+                                    if active { ACCENT } else { MUTED },
                                 );
                                 let text =
                                     paint.with_clip_rect(Rect::from_min_max(r.min + vec2(39., 0.), r.max - vec2(8., 0.)));

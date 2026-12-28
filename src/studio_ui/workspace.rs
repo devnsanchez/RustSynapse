@@ -164,7 +164,7 @@ impl Editor {
                         r,
                         4,
                         if active {
-                            GREEN_BG
+                            SELECTED
                         } else if response.hovered() {
                             LINE
                         } else {
@@ -172,12 +172,12 @@ impl Editor {
                         },
                     );
                     if active || response.has_focus() {
-                        p.rect_stroke(r, 4, Stroke::new(1_f32, GREEN), StrokeKind::Inside);
+                        p.rect_stroke(r, 4, Stroke::new(1_f32, ACCENT), StrokeKind::Inside);
                     }
                     let ink = if !layer.visible {
                         MUTED
                     } else if active {
-                        GREEN
+                        ACCENT
                     } else {
                         TEXT
                     };

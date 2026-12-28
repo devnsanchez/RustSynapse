@@ -360,7 +360,7 @@ impl Detector {
         });
         let p = ui.painter();
         p.rect_filled(area, 6, RAIL);
-        p.rect_stroke(area, 6, Stroke::new(1.2_f32, GREEN), StrokeKind::Inside);
+        p.rect_stroke(area, 6, Stroke::new(1.2_f32, ACCENT), StrokeKind::Inside);
         let (main, sub) = if let Some(side) = self.side {
             (
                 format!("{} maintenu", key_name(side)),
@@ -391,7 +391,7 @@ impl Detector {
         p.rect_filled(
             Rect::from_min_size(area.left_bottom() - vec2(0., 3.), vec2(width, 3.)),
             2,
-            GREEN,
+            ACCENT,
         );
         ui.label(hint("Pour Hypershift, maintiens Ctrl, Alt, Maj, le bouton 4 ou le bouton 5 puis appuie sur la commande."));
         ui.label(hint(format!(
@@ -424,7 +424,7 @@ impl Detector {
                 });
             }
             Stage::Review(source) => {
-                ui.label(RichText::new(source.name()).font(bold(23.)).color(GREEN));
+                ui.label(RichText::new(source.name()).font(bold(23.)).color(ACCENT));
                 if let Err(why) = source.check(b) {
                     ui.colored_label(GOLD, why);
                 } else {
@@ -463,7 +463,7 @@ impl Editor {
         if ui
             .add_enabled(
                 enabled,
-                Button::new(RichText::new("Détecter").color(GREEN)).frame(false),
+                Button::new(RichText::new("Détecter").color(ACCENT)).frame(false),
             )
             .on_hover_text("Choisir une commande en appuyant dessus dans cette fenêtre")
             .on_disabled_hover_text(

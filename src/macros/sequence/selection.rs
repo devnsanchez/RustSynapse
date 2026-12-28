@@ -371,8 +371,8 @@ pub(super) fn header(
     };
     let button = ui
         .add(
-            Button::new(RichText::new(text).color(GREEN))
-                .fill(GREEN_BG)
+            Button::new(RichText::new(text).color(ACCENT))
+                .fill(SELECTED)
                 .corner_radius(4),
         )
         .on_hover_text("Dupliquer, déplacer, modifier les délais ou supprimer");

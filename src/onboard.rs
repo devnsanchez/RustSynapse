@@ -282,7 +282,7 @@ impl Editor {
             );
             let active = id == Some(self.target().id);
             let (bg, fg) = if active {
-                (GREEN, BG)
+                (ACCENT, ON_ACCENT)
             } else if id.is_none() {
                 (BG, Color32::from_gray(115))
             } else if response.hovered() {
@@ -328,7 +328,7 @@ impl Editor {
                 17.,
             ));
             if self.verified {
-                ui.colored_label(GREEN, "Écriture vérifiée sur les deux couches.");
+                ui.colored_label(SUCCESS, "Écriture vérifiée sur les deux couches.");
             }
         });
         if !state.layers_verified() {

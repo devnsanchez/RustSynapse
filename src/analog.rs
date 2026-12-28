@@ -160,7 +160,7 @@ fn distance(
                 *patch = Some(initial);
             }
         } else {
-            ui.label(title(mm(value), 16.).color(GREEN));
+            ui.label(title(mm(value), 16.).color(ACCENT));
         }
     });
     ui.spacing_mut().slider_width = ui.available_width().max(64.);
@@ -197,7 +197,7 @@ pub(crate) enum SwitchMark {
 // The French key names belong to the photo. Mark only the perimeter.
 pub(crate) fn switch_outline(ui: &Ui, rect: Rect, mark: SwitchMark, hover: bool) {
     let (color, width) = match mark {
-        SwitchMark::Selected => (GREEN, 2_f32),
+        SwitchMark::Selected => (ACCENT, 2_f32),
         SwitchMark::Alternate => (GOLD, 2_f32),
         SwitchMark::Plain if hover => (TEXT, 1_f32),
         _ => return,
@@ -300,7 +300,7 @@ fn confirmation(
                         for change in changes {
                             ui.label(label(change.id));
                             ui.label(hint(summary(change.before)));
-                            ui.colored_label(GREEN, summary(change.after));
+                            ui.colored_label(ACCENT, summary(change.after));
                             ui.end_row();
                         }
                     });
@@ -558,7 +558,7 @@ impl Editor {
                         self.draft = Draft::default();
                     }
                     if self.verified {
-                        ui.colored_label(GREEN, "Réglages vérifiés sur le clavier.");
+                        ui.colored_label(SUCCESS, "Réglages vérifiés sur le clavier.");
                     }
                 });
             }

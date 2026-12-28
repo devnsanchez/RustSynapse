@@ -280,13 +280,13 @@ impl Default for Editor {
 }
 
 fn chip(ui: &mut Ui, label: &str, active: bool) -> Response {
-    let fg = if active { GREEN } else { TEXT };
+    let fg = if active { ACCENT } else { TEXT };
     ui.add(
         Button::new(RichText::new(label).color(fg).font(bold(13.)))
             .min_size(vec2(0., 29.))
             .corner_radius(4)
-            .fill(if active { GREEN_BG } else { FIELD })
-            .stroke(Stroke::new(1_f32, if active { GREEN } else { LINE })),
+            .fill(if active { SELECTED } else { FIELD })
+            .stroke(Stroke::new(1_f32, if active { ACCENT } else { LINE })),
     )
     .on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -324,7 +324,7 @@ impl Editor {
         };
         let origin = outer.center() - vec2(WIDTH, 6.32) * pitch * 0.5;
         let p = ui.painter();
-        p.rect_filled(outer, 7, Color32::from_gray(17));
+        p.rect_filled(outer, 7, BG);
         p.rect_stroke(outer, 7, Stroke::new(1_f32, LINE), StrokeKind::Inside);
         let raw_layout = self.raw;
         let caps = keyboard(raw_layout);
@@ -469,7 +469,7 @@ impl Editor {
             } else {
                 0.12
             };
-            let background = Color32::from_gray(24).lerp_to_gamma(tint, strength);
+            let background = PANEL.lerp_to_gamma(tint, strength);
             let surface = if self.raw {
                 background
             } else {
@@ -516,7 +516,7 @@ impl Editor {
         }
         if let Some(b) = band {
             p.rect_filled(b, 2, Color32::from_white_alpha(18));
-            p.rect_stroke(b, 2, Stroke::new(1_f32, GREEN), StrokeKind::Inside);
+            p.rect_stroke(b, 2, Stroke::new(1_f32, ACCENT), StrokeKind::Inside);
         }
         if let Some(k) = hovered {
             let [r, g, b] = frame[k.index];
@@ -1018,7 +1018,7 @@ impl Control {
                 }));
                 if !self.streaming && !locked {
                     if self.config.current().animation==Some(self.draft_animation()) {
-                        ui.colored_label(GREEN, "Associé au profil");
+                        ui.colored_label(SUCCESS, "Associé au profil");
                     } else if ui.link("Associer au profil").on_hover_text("Mémoriser l’animation et sa durée. Enregistre ensuite le profil.").clicked(){
                         self.remember_animation();
                     }
