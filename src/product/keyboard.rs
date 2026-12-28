@@ -1,0 +1,376 @@
+//! Project the French ISO layout onto the switch centres in the product photos.
+//! The lighting matrix, physical key IDs and Windows shortcuts stay independent.
+use crate::studio_ui::Keycap;
+use egui::*;
+use rustsynapse::studio::{CELLS, Rgb};
+
+// Full-size RZ03-04970500-R3F1. Both files already contain French ISO legends.
+const HUNTSMAN: &[u8] = include_bytes!("../../assets/huntsman.png");
+const HUNTSMAN_PHOTO: &[u8] = include_bytes!("../../assets/huntsman-top.jpg");
+const DEATHSTALKER: &[u8] = include_bytes!("../../assets/deathstalker.png");
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub(crate) enum Model {
+    #[default]
+    Huntsman,
+    DeathStalker,
+}
+
+impl Model {
+    pub(crate) fn for_pid(pid: Option<u16>) -> Self {
+        match pid {
+            Some(0x290 | 0x292) => Self::DeathStalker,
+            _ => Self::Huntsman,
+        }
+    }
+
+    fn image(self) -> &'static [u8] {
+        match self {
+            Self::Huntsman => HUNTSMAN,
+            Self::DeathStalker => DEATHSTALKER,
+        }
+    }
+
+    // Visible case, origin of Escape, distance between key centres, in photo pixels.
+    fn calibration(self) -> (Rect, Pos2, f32) {
+        match self {
+            Self::Huntsman => (
+                Rect::from_min_max(pos2(0., 172.), pos2(2048., 812.)),
+                pos2(30.3, 216.2),
+                87.37,
+            ),
+            Self::DeathStalker => (
+                Rect::from_min_max(pos2(5., 123.), pos2(396., 254.)),
+                pos2(13.5, 135.),
+                16.6,
+            ),
+        }
+    }
+
+    pub(crate) fn aspect(self) -> f32 {
+        self.calibration().0.aspect_ratio()
+    }
+
+    /// Full original photograph, including the wrist rest and source credit.
+    pub(crate) fn original(self, ui: &mut Ui) {
+        let (source, uv, caption) = match self {
+            Self::Huntsman => (
+                HUNTSMAN_PHOTO,
+                Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
+                "Huntsman V3 Pro   ·   AZERTY FR   ·   Photo PhonAndroid",
+            ),
+            Self::DeathStalker => (
+                DEATHSTALKER,
+                Rect::from_min_max(pos2(0., 0.17), pos2(1., 0.65)),
+                "DeathStalker V2 Pro   ·   Photo QWERTY, repères français dans l’éditeur",
+            ),
+        };
+        if let Some(texture) =
+            super::texture(ui.painter(), Id::new(("original", self as u8)), source)
+        {
+            let display = ui.ctx().content_rect().size();
+            let pixels = uv.size() * texture.size_vec2();
+            let scale =
+                ((display.x * 0.68).min(940.) / pixels.x).min((display.y * 0.71) / pixels.y);
+            let size = pixels * scale;
+            ui.set_width(size.x);
+            let (r, _) = ui.allocate_exact_size(size, Sense::hover());
+            ui.painter().image(texture.id(), r, uv, Color32::WHITE);
+            ui.label(crate::theme::hint(caption));
+        }
+    }
+
+    pub(crate) fn photo_button(self, ui: &mut Ui) {
+        let response = ui
+            .add(
+                Button::new(RichText::new("\u{E722}").font(crate::theme::glyph(16.)))
+                    .frame(false)
+                    .min_size(Vec2::splat(28.)),
+            )
+            .on_hover_text("Voir la photo d’origine du clavier");
+        Popup::menu(&response).show(|ui| self.original(ui));
+    }
+}
+
+pub(crate) struct Board {
+    pub model: Model,
+    pub case: Rect,
+    pub pitch: f32,
+    start: Pos2,
+}
+
+impl Board {
+    pub(crate) fn fit(model: Model, area: Rect) -> Self {
+        let (crop, origin, step) = model.calibration();
+        let scale = (area.width() / crop.width()).min(area.height() / crop.height());
+        let case = Rect::from_center_size(area.center(), crop.size() * scale);
+        Self {
+            model,
+            case,
+            pitch: step * scale,
+            start: case.min + (origin - crop.min) * scale,
+        }
+    }
+
+    pub(crate) fn key(&self, k: &Keycap) -> Rect {
+        // The gaps on both sides of the arrow cluster are just over 1/3 of a key.
+        let mut offset = k.bounds.min.to_vec2();
+        let (nav_gap, keypad_gap) = match self.model {
+            Model::Huntsman => (0.015, 0.02),
+            Model::DeathStalker => (0.06, 0.10),
+        };
+        if offset.x >= 18.6 {
+            offset.x += keypad_gap;
+        } else if offset.x >= 15.3 {
+            offset.x += nav_gap;
+        }
+        Rect::from_min_size(
+            self.start + offset * self.pitch,
+            k.bounds.size() * self.pitch,
+        )
+        .shrink(self.pitch * 0.046)
+    }
+
+    pub(crate) fn media(&self, index: usize) -> Rect {
+        let (x, diameter) = [(1701., 60.), (1788., 60.), (1876., 60.), (1988., 117.)][index];
+        let scale = self.case.width() / 2048.;
+        Rect::from_center_size(
+            self.case.min + vec2(x, 260. - 172.) * scale,
+            Vec2::splat(diameter * scale),
+        )
+    }
+
+    /// Separate the plate and the backlight once per model. The same texture
+    /// coordinates are used for static editing, animated frames and assignments.
+    pub(crate) fn paint(&self, p: &Painter, keys: &[Keycap], lights: Option<&[Rgb; CELLS]>) {
+        let id = Id::new(("keybed", self.model as u8));
+        let cached = p.ctx().data(|d| d.get_temp::<Textures>(id));
+        let Some(textures) = cached.or_else(|| {
+            let textures = Textures::load(p.ctx(), self.model)?;
+            p.ctx().data_mut(|d| d.insert_temp(id, textures.clone()));
+            Some(textures)
+        }) else {
+            return;
+        };
+        let unit = Rect::from_min_max(Pos2::ZERO, pos2(1., 1.));
+        let Some(lights) = lights else {
+            p.image(textures.photo.id(), self.case, unit, Color32::WHITE);
+            return;
+        };
+        p.image(textures.plate.id(), self.case, unit, Color32::WHITE);
+        let mut glow = Mesh::with_texture(textures.light.id());
+        let uv = emath::RectTransform::from_to(self.case, unit);
+        for key in keys {
+            let r = self
+                .key(key)
+                .expand(self.pitch * 0.095)
+                .intersect(self.case);
+            let [r8, g8, b8] = lights[key.index];
+            glow.add_rect_with_uv(r, uv.transform_rect(r), Color32::from_rgb(r8, g8, b8));
+        }
+        p.add(Shape::mesh(glow));
+    }
+}
+
+#[derive(Clone)]
+struct Textures {
+    photo: TextureHandle,
+    plate: TextureHandle,
+    light: TextureHandle,
+}
+
+impl Textures {
+    fn load(ctx: &Context, model: Model) -> Option<Self> {
+        let crop = model.calibration().0;
+        let img = ::image::load_from_memory(model.image())
+            .ok()?
+            .crop_imm(
+                crop.min.x as u32,
+                crop.min.y as u32,
+                crop.width() as u32,
+                crop.height() as u32,
+            )
+            .to_rgba8();
+        let size = [img.width() as usize, img.height() as usize];
+        let photo = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+        let mut plate = ColorImage::filled(size, Color32::TRANSPARENT);
+        let mut light = plate.clone();
+        for (i, px) in img.pixels().enumerate() {
+            let [r, g, b, a] = px.0;
+            let peak = r.max(g).max(b);
+            let low = r.min(g).min(b);
+            // Retain the texture of the brushed metal and shadows when LEDs are off.
+            let neutral = match model {
+                Model::Huntsman => low.saturating_add((peak - low) / 3).min(105),
+                Model::DeathStalker => low.saturating_add((peak - low) / 6).min(78),
+            };
+            plate.pixels[i] = Color32::from_rgba_unmultiplied(neutral, neutral, neutral, a);
+            let alpha = peak
+                .saturating_sub(52)
+                .saturating_add((peak - low) / 4)
+                .min(a);
+            light.pixels[i] = Color32::from_white_alpha(alpha);
+        }
+        let load = |name, img| ctx.load_texture(name, img, TextureOptions::LINEAR);
+        Some(Self {
+            photo: load("keyboard/photo", photo),
+            plate: load("keyboard/plate", plate),
+            light: load("keyboard/backlight", light),
+        })
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn assert_native_legends(frame: &FullOutput) -> Rect {
+    let case = frame
+        .shapes
+        .iter()
+        .find_map(|s| match &s.shape {
+            Shape::Mesh(m)
+                if m.texture_id != TextureId::default()
+                    && m.calc_bounds().height() > 100.
+                    && (m.calc_bounds().aspect_ratio() - Model::Huntsman.aspect()).abs() < 0.01 =>
+            {
+                Some(m.calc_bounds())
+            }
+            _ => None,
+        })
+        .expect("photo AZERTY du Huntsman");
+    let keys = crate::studio_ui::keyboard(false);
+    for shape in &frame.shapes {
+        if let Shape::Text(t) = &shape.shape
+            && case.contains(t.visual_bounding_rect().center())
+        {
+            assert!(
+                !keys.iter().any(|k| k.label == t.galley.text()),
+                "Légende ajoutée sur la photo : {}",
+                t.galley.text()
+            );
+        }
+    }
+    case
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::studio_ui::keyboard;
+
+    #[test]
+    fn both_huntsman_sources_match_the_verified_french_images() {
+        use sha2::{Digest, Sha256};
+        assert_eq!(
+            super::super::Product::from_pid(0x2a6).unwrap().data().0,
+            Model::Huntsman.image()
+        );
+        for (src, size, hash) in [
+            (
+                Model::Huntsman.image(),
+                (2048, 1203),
+                "f703f359a77a3ed4d3b2ed5b4257d1cdfa3af8d6fc4e00274eabbdb444a2dc20",
+            ),
+            (
+                HUNTSMAN_PHOTO,
+                (1200, 904),
+                "1527b5a70e8d3e38ba481fd9ddc8bee0350221dc3a62f944be5eb6ab0323ed88",
+            ),
+        ] {
+            let img = ::image::load_from_memory(src).unwrap();
+            assert_eq!((img.width(), img.height()), size);
+            assert_eq!(format!("{:x}", Sha256::digest(src)), hash);
+        }
+    }
+
+    #[test]
+    fn huntsman_original_shows_the_whole_physical_keyboard_and_wrist_rest() {
+        let ctx = Context::default();
+        crate::theme::setup(&ctx);
+        for screen in [vec2(960., 635.), vec2(1600., 950.)] {
+            let frame = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, screen)),
+                    ..Default::default()
+                },
+                |ui| super::super::original(ui, 0x2a6),
+            );
+            let (r, uv) = frame
+                .shapes
+                .iter()
+                .find_map(|s| match &s.shape {
+                    Shape::Mesh(m) if m.texture_id != TextureId::default() => {
+                        let mut uv = Rect::NOTHING;
+                        for v in &m.vertices {
+                            uv.extend_with(v.uv);
+                        }
+                        Some((m.calc_bounds(), uv))
+                    }
+                    _ => None,
+                })
+                .expect("photo du clavier physique");
+            assert_eq!(uv, Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)));
+            assert!((r.aspect_ratio() - 1200. / 904.).abs() < 0.001);
+            assert!(Rect::from_min_size(Pos2::ZERO, screen).contains_rect(r));
+            assert!(frame.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("AZERTY FR") && t.galley.text().contains("PhonAndroid"))));
+        }
+    }
+
+    #[test]
+    fn photos_and_iso_targets_share_the_same_geometry() {
+        let keys = keyboard(false);
+        for model in [Model::Huntsman, Model::DeathStalker] {
+            let img = ::image::load_from_memory(model.image()).unwrap();
+            let crop = model.calibration().0;
+            assert!(img.width() as f32 >= crop.max.x && img.height() as f32 >= crop.max.y);
+            for w in [380., 560., 902., 1180., 1480.] {
+                let area = Rect::from_min_size(pos2(88., 153.), vec2(w, 338.));
+                let board = Board::fit(model, area);
+                assert!(area.expand(0.01).contains_rect(board.case));
+                for (i, k) in keys.iter().enumerate() {
+                    let r = board.key(k);
+                    assert!(board.case.contains_rect(r), "{} {r:?}", k.label);
+                    assert!(
+                        keys[..i]
+                            .iter()
+                            .all(|other| !r.intersects(board.key(other)))
+                    );
+                }
+            }
+        }
+        let crop = Model::Huntsman.calibration().0;
+        let board = Board::fit(Model::Huntsman, crop);
+        for (index, x, y) in [
+            (1, 74., 260.),     // Escape
+            (3, 249., 260.),    // F1
+            (46, 205., 462.),   // A
+            (47, 292., 462.),   // Z
+            (48, 380., 462.),   // E
+            (49, 467., 462.),   // R
+            (50, 555., 462.),   // T
+            (51, 642., 462.),   // Y
+            (68, 227., 550.),   // Q
+            (69, 314., 550.),   // S
+            (70, 402., 550.),   // D
+            (79, 1189., 550.),  // *
+            (90, 183., 638.),   // < >
+            (91, 270., 638.),   // W
+            (117, 631., 725.),  // Space
+            (104, 1500., 638.), // Up
+            (41, 1788., 375.),  // /
+            (130, 1876., 725.), // keypad period
+        ] {
+            let k = keys.iter().find(|k| k.index == index).unwrap();
+            assert!(
+                board.key(k).center().distance(pos2(x, y)) < 3.,
+                "{}",
+                k.label
+            );
+        }
+        for i in 0..4 {
+            assert!(board.case.contains_rect(board.media(i)));
+            assert!(
+                keys.iter()
+                    .all(|k| !board.media(i).intersects(board.key(k)))
+            );
+        }
+    }
+}

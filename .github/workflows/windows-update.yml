@@ -1,0 +1,68 @@
+name: Paquet Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+permissions:
+  contents: write
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.repository == 'devnsanchez/RustSynapse' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Préparer Rust stable MSVC
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --no-self-update
+          if ($LASTEXITCODE) { throw 'Rust indisponible' }
+          'RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc' >> $env:GITHUB_ENV
+      - name: Préparer les fichiers Windows x64
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo test --release --locked --lib --bin rustsynapse -- inventory:: windows::cable_priority windows::shared_hid updates:: icon::shell
+          if ($LASTEXITCODE) { throw 'Échec des tests sans matériel' }
+          ./tools/Build-Update.ps1
+          if ($LASTEXITCODE) { throw 'Échec de la construction' }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version invalide' }
+          $out = (Resolve-Path update-out).Path
+          $files = @(Get-ChildItem -LiteralPath $out -File -Recurse -Force)
+          $paths = @($files | ForEach-Object { [IO.Path]::GetRelativePath($out, $_.FullName).Replace('\','/') })
+          $expected = @('RustSynapse.exe')
+          foreach ($item in $expected) {
+            if ($paths -cnotcontains $item) { throw "Fichier absent : $item" }
+          }
+          foreach ($item in $paths) {
+            if ($item -cnotin $expected) { throw "Fichier imprévu : $item" }
+          }
+          ./tools/Build-Installer.ps1
+          $asset = "RustPilot-rustsynapse-$version-windows-x64.msi"
+          if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Installateur absent" }
+          "ASSET=$asset" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+          Get-FileHash $asset
+      - name: Publier la mise à jour
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "windows-$env:GITHUB_SHA"
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($LASTEXITCODE) { throw 'Vérification de la branche impossible' }
+          if ($head -ne $env:GITHUB_SHA) { Write-Host 'Révision remplacée sur main.'; exit 0 }
+          $notes = "Installez RustSynapse pour votre compte Windows x64. RustApps peut également vérifier et installer cette version."
+          gh release create $tag $env:ASSET --target $env:GITHUB_SHA --latest --title "RustSynapse $env:VERSION · Windows x64" --notes $notes
+          if ($LASTEXITCODE) { throw 'Publication interrompue' }

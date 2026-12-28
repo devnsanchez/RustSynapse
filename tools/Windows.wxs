@@ -1,0 +1,43 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="RustSynapse" Manufacturer="devnsanchez" Language="1036" Codepage="1252"
+           Version="$(var.Version)" UpgradeCode="41EE7C58-C82A-5366-A125-AA63C34FB950" Scope="perUser" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de RustSynapse est déjà installée." Schedule="afterInstallInitialize" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="RustSynapse.ico" SourceFile="$(var.Root)\assets\RustSynapse.ico" />
+    <Property Id="ARPPRODUCTICON" Value="RustSynapse.ico" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="RustSynapse">
+          <Component Id="File1" Guid="9CD7A17C-830F-5084-AF13-CDEFD4B93EF7">
+            <File Id="Exe1" Source="$(var.Dist)\RustSynapse.exe" />
+            <RegistryValue Root="HKCU" Key="Software\RustPilot\Installations\rustsynapse" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes" />
+            <RemoveFolder Id="RemoveAppDir" Directory="INSTALLFOLDER" On="uninstall" />
+            <RemoveFolder Id="RemoveParent" Directory="ProgramsDir" On="uninstall" />
+          </Component>
+          <Component Id="File2" Guid="683F9EBD-8298-5A05-AC7A-0E7C4D2344F6">
+            <File Id="Exe2" Source="$(var.Dist)\LICENSE" />
+            <RegistryValue Root="HKCU" Key="Software\RustPilot\Installations\rustsynapse" Name="File2" Type="string" Value="[#Exe2]" KeyPath="yes" />
+          </Component>
+          <Component Id="File3" Guid="337F842C-BFAD-528C-B6D7-564242111F33">
+            <File Id="Exe3" Source="$(var.Dist)\sources.zip" />
+            <RegistryValue Root="HKCU" Key="Software\RustPilot\Installations\rustsynapse" Name="File3" Type="string" Value="[#Exe3]" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="3F504231-35CA-5C7E-84CB-FF49C079A8F7">
+        <Shortcut Id="LaunchApp" Name="RustSynapse" Target="[#Exe1]" WorkingDirectory="INSTALLFOLDER"
+                  Icon="RustSynapse.ico" IconIndex="0" />
+        <RegistryValue Root="HKCU" Key="Software\RustPilot\Installations\rustsynapse" Name="StartMenu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="App" Level="1">
+      <ComponentRef Id="File1" />
+      <ComponentRef Id="File2" />
+      <ComponentRef Id="File3" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+  </Package>
+</Wix>

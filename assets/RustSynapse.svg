@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <title>RustSynapse</title>
+  <circle cx="128" cy="128" r="128" fill="#44d62c"/>
+  <!-- The three spokes are 120 degrees apart. Keep the letter upright. -->
+  <g id="symbol" transform="translate(128 128)">
+    <path d="M-65.18 -19.38 0 0 49.37 -46.76M0 0 15.81 66.14"
+          fill="none" stroke="#000" stroke-width="16.5"/>
+    <circle cx="-65.18" cy="-19.38" r="17.5"/>
+    <circle cx="49.37" cy="-46.76" r="17.5"/>
+    <circle cx="15.81" cy="66.14" r="17.5"/>
+    <circle r="40"/>
+    <!-- Same R as RustCord, optically centred on the hub. -->
+    <path fill="#44d62c" fill-rule="evenodd" transform="scale(.8) translate(-128 -122.5)"
+          d="M103 153V92H130C146 92 155 100 155 113Q155 126 143 131L158 153H138L125 134H120V153ZM120 106V121H129Q138 121 138 113.5Q138 106 129 106Z"/>
+  </g>
+</svg>
