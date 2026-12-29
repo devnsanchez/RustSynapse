@@ -150,6 +150,35 @@ pub fn game_exe() -> Result<Option<String>, String> {
     }
     Ok(Some(name.to_string()))
 }
+const RECOVERY_FILTER: &str = "Originaux RustSynapse (*.rsbackup)\0*.rsbackup\0";
+
+pub fn import_recovery() -> Result<Option<rustsynapse::hardware::recovery::Archive>, String> {
+    let Some(path) = dialog("Vérifier une sauvegarde", RECOVERY_FILTER, "rsbackup", None)? else {
+        return Ok(None);
+    };
+    if !path
+        .extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("rsbackup"))
+    {
+        return Err("Choisis un fichier .rsbackup.".into());
+    }
+    let bytes = read_limited(&path).map_err(|e| e.to_string())?;
+    rustsynapse::hardware::recovery::Archive::decode(&bytes).map(Some)
+}
+
+pub fn export_recovery(archive: &rustsynapse::hardware::recovery::Archive) -> Result<bool, String> {
+    let Some(path) = dialog(
+        "Exporter les originaux de cet appareil",
+        RECOVERY_FILTER,
+        "rsbackup",
+        Some("RustSynapse-originaux.rsbackup"),
+    )?
+    else {
+        return Ok(false);
+    };
+    save_bytes(&path, "rsbackup", &archive.encode()?)
+}
+
 const JSON: &str = "Bibliothèque RustSynapse (*.json)\0*.json\0";
 pub fn import_library() -> Result<Option<Config>, String> {
     let Some(path) = dialog("Ouvrir une bibliothèque", JSON, "json", None)? else {

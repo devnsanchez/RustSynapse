@@ -136,7 +136,7 @@ impl Action {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Record {
+pub(super) struct Record {
     target: Target,
     identity: u64,
     slot: u8,
@@ -228,6 +228,14 @@ impl Snapshot {
     }
 }
 impl Record {
+    pub(super) fn recovery_target(self) -> Result<(Device, u64, std::path::PathBuf), String> {
+        self.target.validate(self.slot)?;
+        if self.identity == 0 || !self.action.allowed(self.target) {
+            return Err("Affectation incompatible avec cette touche.".into());
+        }
+        Ok((self.target.device, self.identity, self.filename().into()))
+    }
+
     fn filename(self) -> String {
         let r = self;
         format!(

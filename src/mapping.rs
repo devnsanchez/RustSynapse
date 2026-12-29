@@ -816,6 +816,7 @@ impl Control {
             self.onboard_page(ui);
             return;
         }
+        ui.label(hint("Sous Windows, les affectations concernent tous les claviers et souris de la session, y compris les autres marques."));
         let names = Device::ALL.map(|d| self.device_name(d));
         let model = Model::for_pid(self.photo_pid(Some(Device::Keyboard)));
         let can_detect = !self.armed

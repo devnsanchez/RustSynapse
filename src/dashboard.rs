@@ -288,7 +288,11 @@ fn charging_header_never_overlaps_the_connection_label() {
 }
 
 impl Control {
-    fn by_pid(&self, pid: u16) -> Option<&Reading> {
+    fn detected_reading(&self, item: &hardware::Detected) -> Option<&Reading> {
+        if !item.supported || item.count != 1 {
+            return None;
+        }
+        let pid = item.pid;
         match target(pid)? {
             Page::Device(d) => self.reading(d),
             Page::Dock => self.dock(),
@@ -336,7 +340,7 @@ impl Control {
                 for row in items.chunks(cols) {
                     ui.horizontal(|ui| {
                         for item in row {
-                            let reading = self.by_pid(item.pid);
+                            let reading = self.detected_reading(item);
                             if tile(ui, item, reading, width) {
                                 next = if reading.is_some()
                                     || (item.supported && item.pid == 0x007d && item.count == 1)
@@ -536,6 +540,7 @@ impl Control {
     }
 
     pub fn diagnostics(&mut self, ui: &mut Ui) {
+        self.recovery_panel(ui);
         ui.collapsing("Mémoire des périphériques",|ui|{
             ui.label(hint("Lit les deux couches, les seuils analogiques et le nombre de macros. Prévois quelques secondes."));
             if ui.add_enabled_ui(!self.waiting,|ui|btn(ui,"Lire les mémoires",false)).inner.clicked()
@@ -578,12 +583,12 @@ impl Control {
                         ui.label(title(&item.name,18.));
                         ui.label(hint(format!("1532:{:04X}    × {}",item.pid,item.count)));
                     });
-                    if let Some(r)=self.by_pid(item.pid) {
+                    ui.label(hint(item.compatibility()));
+                    if let Some(r)=self.detected_reading(item) {
                         ui.colored_label(SUCCESS,status(r));
                         for why in &r.warnings {ui.colored_label(GOLD,why);}
-                        if r.pid==0x007d {ui.label(hint("Récepteur sans fil. Les affectations Windows restent disponibles. Les deux couches de la mémoire ne sont pas distinguées par ce récepteur."));}
-                    } else if !item.supported {
-                        ui.colored_label(GOLD,"Modèle détecté. Aucun protocole de commande intégré pour ce modèle.");
+                    } else if !item.supported || item.count != 1 {
+                        ui.colored_label(GOLD,"Aucun envoi autorisé pour cette entrée.");
                     } else {
                         ui.label(hint("Détecté mais non sélectionné. Vérifie le câble, le récepteur et les autres exemplaires."));
                     }

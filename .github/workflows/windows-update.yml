@@ -7,29 +7,32 @@ on:
       - '**.md'
       - 'docs/**'
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: windows-release
   cancel-in-progress: false
 
 jobs:
-  package:
-    if: github.repository == 'devnsanchez/RustSynapse' && github.ref == 'refs/heads/main'
+  checks:
+    if: github.repository == 'devnsanchez/RustSynapse' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || vars.RUSTSUITE_SIGNER_SHA256 == '')
     runs-on: windows-2025
     timeout-minutes: 75
     defaults:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &build_step_1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Préparer Rust stable MSVC
+      - &build_step_2
+        name: Préparer Rust stable MSVC
         run: |
           rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --no-self-update
           if ($LASTEXITCODE) { throw 'Rust indisponible' }
           'RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc' >> $env:GITHUB_ENV
-      - name: Préparer les fichiers Windows x64
+      - &build_step_3
+        name: Préparer les fichiers Windows x64
         run: |
           $ErrorActionPreference = 'Stop'
           cargo test --release --locked --lib --bin rustsynapse -- inventory:: windows::cable_priority windows::shared_hid updates:: icon::shell
@@ -53,9 +56,38 @@ jobs:
           if (!(Test-Path -LiteralPath $asset -PathType Leaf)) { throw "Installateur absent" }
           "ASSET=$asset" >> $env:GITHUB_ENV
           "VERSION=$version" >> $env:GITHUB_ENV
-          Get-FileHash $asset
-      - name: Publier la mise à jour
+          Write-Host "Fichier de construction avant signature · $asset"
+
+  package:
+    if: github.repository == 'devnsanchez/RustSynapse' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && vars.RUSTSUITE_SIGNER_SHA256 != ''
+    environment: rustsuite-signing
+    permissions:
+      contents: write
+    runs-on: windows-2025
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - *build_step_1
+      - *build_step_2
+      - *build_step_3
+      - name: Signer et horodater le paquet
+        if: github.event_name == 'workflow_dispatch' && vars.RUSTSUITE_SIGNER_SHA256 != '' && env.VERSION != ''
         env:
+          RUSTSUITE_SIGNER_SHA256: ${{ vars.RUSTSUITE_SIGNER_SHA256 }}
+          RUSTSUITE_ESIGNER_ID: ${{ vars.RUSTSUITE_ESIGNER_ID }}
+          RUSTSUITE_ESIGNER_STORE: ${{ secrets.RUSTSUITE_ESIGNER_STORE }}
+          RUSTSUITE_ESIGNER_TOTP: ${{ secrets.RUSTSUITE_ESIGNER_TOTP }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $digest = ./tools/Sign-Installer.ps1 -Version $env:VERSION -Path $env:ASSET
+          if ($digest -cnotmatch '^[a-f0-9]{64}$') { throw 'Signature non confirmée.' }
+          "VERIFIED_DIGEST=$digest" >> $env:GITHUB_ENV
+      - name: Préparer un brouillon privé signé
+        if: github.event_name == 'workflow_dispatch' && vars.RUSTSUITE_SIGNER_SHA256 != '' && env.VERSION != ''
+        env:
+          RUSTSUITE_SIGNER_SHA256: ${{ vars.RUSTSUITE_SIGNER_SHA256 }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
@@ -64,5 +96,8 @@ jobs:
           if ($LASTEXITCODE) { throw 'Vérification de la branche impossible' }
           if ($head -ne $env:GITHUB_SHA) { Write-Host 'Révision remplacée sur main.'; exit 0 }
           $notes = "Installez RustSynapse pour votre compte Windows x64. RustApps peut également vérifier et installer cette version."
-          gh release create $tag $env:ASSET --target $env:GITHUB_SHA --latest --title "RustSynapse $env:VERSION · Windows x64" --notes $notes
+          $actual = ./tools/Sign-Installer.ps1 -VerifyOnly -Version $env:VERSION -Path $env:ASSET
+          if (!$actual -or $actual -cne $env:VERIFIED_DIGEST) { throw 'Paquet signé modifié.' }
+          Write-Host "SHA-256 définitif du paquet signé · $actual"
+          gh release create $tag $env:ASSET --target $env:GITHUB_SHA --draft --title "RustSynapse $env:VERSION · Windows x64" --notes $notes
           if ($LASTEXITCODE) { throw 'Publication interrompue' }

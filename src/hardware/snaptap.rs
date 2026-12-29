@@ -35,7 +35,7 @@ impl Values {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
+pub(super) struct Record {
     identity: u64,
     slot: u8,
     values: Values,
@@ -60,6 +60,13 @@ impl Snapshot {
 }
 
 impl Record {
+    pub(super) fn recovery_target(self) -> Result<(Device, u64, std::path::PathBuf), String> {
+        if self.identity == 0 || !(1..=5).contains(&self.slot) || !self.values.valid() {
+            return Err("Sauvegarde Snap Tap invalide.".into());
+        }
+        Ok((Device::Keyboard, self.identity, self.path(Path::new(""))))
+    }
+
     fn path(self, dir: &Path) -> std::path::PathBuf {
         dir.join(format!(
             "SnapTap-02A6-{:016x}-{}.json",

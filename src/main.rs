@@ -26,6 +26,7 @@ mod preview;
 mod product;
 mod profiles;
 mod program;
+mod recovery;
 mod rustpilot;
 mod session;
 mod shortcuts;
@@ -612,7 +613,11 @@ impl Control {
     }
 
     fn question(&mut self, ctx: &Context) {
-        let Some(q) = self.dialog else { return };
+        let consent = Id::new("confirmation.portee_windows");
+        let Some(q) = self.dialog else {
+            ctx.data_mut(|data| data.remove::<bool>(consent));
+            return;
+        };
         let dialog = Modal::new(Id::new("confirmation"))
             .frame(panel())
             .show(ctx, |ui| {
@@ -749,6 +754,14 @@ impl Control {
                         );
                     }
                 }
+                let global = matches!(q, Question::Bindings | Question::Activate | Question::Resume)
+                    || (matches!(q, Question::Auto) && self.bindings.active());
+                let mut acknowledged = ctx.data_mut(|data|data.get_temp::<bool>(consent)).unwrap_or_default();
+                if global {
+                    ui.colored_label(GOLD, "Ces commandes peuvent agir dans la fenêtre active depuis tous les claviers et souris de la session Windows, y compris les autres marques.");
+                    ui.checkbox(&mut acknowledged,"J’accepte cette portée sur toute la session Windows.");
+                    ctx.data_mut(|data|data.insert_temp(consent, acknowledged));
+                }
                 ui.add_space(6.);
                 ui.horizontal_wrapped(|ui| {
                     if btn(ui, "Annuler", false).clicked() {
@@ -762,7 +775,7 @@ impl Control {
                         Question::Auto=> !self.waiting && (!self.synapse() || self.config.profiles.iter().all(|p|!p.sends_usb())),
                         _=>true,
                     };
-                    if ui.add_enabled_ui(enabled,|ui|btn(ui,label,!close)).inner.clicked() {
+                    if ui.add_enabled_ui(enabled && (!global || acknowledged),|ui|btn(ui,label,!close)).inner.clicked() {
                         self.dialog = None;
                         self.confirm(q, ctx);
                     }
@@ -776,6 +789,9 @@ impl Control {
             });
         if dialog.should_close() {
             self.dialog = None;
+        }
+        if self.dialog.is_none() {
+            ctx.data_mut(|data| data.remove::<bool>(consent));
         }
     }
 }

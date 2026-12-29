@@ -14,6 +14,7 @@ pub mod analog;
 pub mod energy;
 mod inventory;
 pub mod onboard;
+pub mod recovery;
 pub mod snaptap;
 mod windows;
 pub use inventory::{Detected, inventory, model_name};

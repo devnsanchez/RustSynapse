@@ -196,7 +196,7 @@ fn key_name(id: u8) -> &'static str {
 pub(super) struct Bank {
     pub(super) identity: u64,
     pub(super) slot: u8,
-    profile: [u8; 16],
+    pub(super) profile: [u8; 16],
 }
 impl Bank {
     pub(super) fn path(self, dir: &Path) -> PathBuf {

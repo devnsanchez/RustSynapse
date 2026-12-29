@@ -1,10 +1,25 @@
-# RustSynapse 0.10.9 pour Windows x64
+# RustSynapse 0.10.10 pour Windows x64
+
+> Bêta ciblée en préparation. Les essais sur poste réel restent à valider. La version du code peut différer des installateurs publiés. Vérifiez la signature de l’éditeur avant installation. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
 
 Les nouvelles illustrations AZERTY permettent de régler les appareils hors ligne. La fiche de la souris adapte la ligne de connexion à la place disponible pendant la charge. [Mesures et contrôles des visuels](docs/visuels-0.10.9.md)
 
 Version locale indépendante de Razer, développée à partir des [sources de RustSynapse 0.3.0](https://github.com/Drumkill/RustSynapse/tree/v0.3.0). Installe le [MSI Windows x64](https://github.com/devnsanchez/RustSynapse/releases/latest) et ouvre **RustSynapse** depuis Démarrer. Les fonctions clavier et souris ne demandent aucun compte ni pilote supplémentaire. La sortie Xbox facultative nécessite un bus ViGEm déjà opérationnel. RustSynapse ne l’installe pas et ne l’active pas.
 
 Le fond graphite et les commandes bleu clair reprennent les couleurs de la suite. Ils restent indépendants des effets lumineux et des couleurs envoyées à tes appareils.
+
+## Sauvegarde et restauration par appareil
+
+Ouvre **Diagnostic → Sauvegarde et restauration par appareil**. Attends la fin des opérations et suspends les automatismes, raccourcis et affectations pour intervenir sur les copies.
+
+- **Copier** crée un profil inactif avec les derniers réglages lus pour un appareil. Il comprend l’éclairage et, pour la souris, les DPI et la fréquence. Une lecture incomplète bloque la copie. Enregistre la bibliothèque pour conserver le profil. Pour le réappliquer, vérifie le modèle connecté puis sélectionne la copie dans **Profils**. Un profil de ce type cible la catégorie de matériel, sans verrouillage par numéro de série.
+- **Rechercher les originaux locaux** regroupe les copies conservées avant modification de la mémoire embarquée. **Exporter…** crée un fichier privé `.rsbackup` pour un seul appareil. Il contient les repères pseudonymes de l’appareil et des mémoires, les seuils analogiques, les réglages Snap Tap et les affectations d’origine disponibles. Les macros embarquées, les journaux de secours et les profils logiciels restent exclus. Ce fichier ne constitue pas une image complète du micrologiciel.
+- **Ouvrir une sauvegarde…** vérifie le format et l’empreinte SHA-256. Le fichier reste en clair et sans signature. Conserve-le dans un emplacement privé et importe uniquement tes propres sauvegardes. Vérifie le résumé et confirme **Restaurer les fichiers locaux**. Un original différent déjà présent bloque l’import. Un original identique est conservé. Si le disque interrompt la restauration, corrige le problème et réessaie. Le dossier local doit accepter les liens physiques, comme un volume NTFS.
+- Cette opération n’envoie rien sur le port USB. Sur l’appareil d’origine, retourne dans la même mémoire et relis la touche dans l’éditeur analogique, Snap Tap ou **Affectations → Mémoire embarquée**. Vérifie la commande, la couche et les valeurs avant de confirmer **Restaurer l’original…**.
+
+**Portée des commandes Windows.** L’activation des affectations et raccourcis, leur reprise au démarrage et le changement automatique avec affectations actives demandent une confirmation de portée. Les commandes peuvent concerner toutes les applications, tous les claviers et toutes les souris de la session, quelle que soit leur marque. Les commandes de mémoire embarquée ont leurs propres confirmations.
+
+Une présence Bluetooth reste visible séparément si un appareil USB possède le même identifiant produit. La présence Bluetooth n’est jamais utilisée comme cible de commande. Le diagnostic indique les fonctionnalités prises en charge et les limites de validation pour chaque connexion.
 
 ## Mises à jour
 

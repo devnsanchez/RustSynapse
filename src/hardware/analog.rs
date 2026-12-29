@@ -28,7 +28,7 @@ pub struct Values {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Record {
+pub(super) struct Record {
     identity: u64,
     slot: u8,
     id: u8,
@@ -109,6 +109,26 @@ fn units(raw: u16) -> u8 {
 }
 
 impl Record {
+    pub(super) fn recovery_target(
+        self,
+        profile: Option<[u8; 16]>,
+    ) -> Result<(Device, u64, std::path::PathBuf), String> {
+        self.validate()?;
+        let dir = match profile {
+            Some(profile) if profile == [0; 16] || profile == [255; 16] => {
+                return Err("Mémoire analogique inconnue.".into());
+            }
+            Some(profile) => groups::Bank {
+                identity: self.identity,
+                slot: self.slot,
+                profile,
+            }
+            .path(Path::new("")),
+            None => std::path::PathBuf::new(),
+        };
+        Ok((Device::Keyboard, self.identity, self.backup_path(&dir)))
+    }
+
     fn validate(self) -> Result<Self, String> {
         if self.identity == 0
             || !clean_id(self.id)

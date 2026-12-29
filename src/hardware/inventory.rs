@@ -21,6 +21,33 @@ pub struct Detected {
     pub supported: bool,
 }
 
+impl Detected {
+    pub fn compatibility(&self) -> &'static str {
+        match (self.supported, self.pid) {
+            (false, _) => {
+                "Détection seule. Les connexions Bluetooth et modèles inconnus restent en lecture seule."
+            }
+            _ if self.count != 1 => {
+                "Plusieurs exemplaires du même modèle. Débranche les autres avant tout réglage."
+            }
+            (_, 0x007d) => {
+                "Récepteur HyperSpeed. Mémoire embarquée sous conditions avec le micrologiciel 2.04. Relis le bouton avant chaque modification."
+            }
+            (_, 0x007c) => {
+                "Câble USB. Copie de macro embarquée indisponible. Validation matérielle partielle."
+            }
+            (_, 0x02a6) => {
+                "Huntsman en USB. Éclairage et affectations pris en charge. La mémoire active est vérifiée avant modification."
+            }
+            (_, 0x007e) => "Dock USB. Éclairage et indicateur de batterie disponibles.",
+            (_, 0x0290 | 0x0292) => {
+                "DeathStalker. Protocole intégré, validation sur appareil réel à compléter."
+            }
+            _ => "Modèle inconnu. Détection seule.",
+        }
+    }
+}
+
 const UNKNOWN: &str = "Périphérique Razer";
 pub fn model_name(pid: u16) -> &'static str {
     match pid {
@@ -158,16 +185,18 @@ fn devices(usb: &[u16], hid: &[u16], describe: impl Fn(&[u16]) -> Option<String>
             wireless.insert(pid);
         }
     }
+    let mut found: Vec<_> = products.into_values().collect();
+    // A Bluetooth presence can share a product ID with a USB endpoint.
+    // Keep it visible, but never let it inherit the USB capabilities.
     for pid in wireless {
-        // A USB model already connected with the same PID keeps priority.
-        products.entry(pid).or_insert_with(|| Detected {
+        found.push(Detected {
             pid,
             count: 1,
             supported: false,
             name: format!("{} · Bluetooth {pid:04X}", model_name(pid)),
         });
     }
-    products.into_values().collect()
+    found
 }
 
 /// Does not open a HID handle or send any command, even for known products.
@@ -205,7 +234,12 @@ mod tests {
         assert!(!found[0].name.contains("private"));
         let usb: Vec<u16> = "USB\\VID_1532&PID_007D\\A\0\0".encode_utf16().collect();
         let found = devices(&usb, &paths, |_| None);
+        assert_eq!(found.len(), 2);
         assert!(found[0].supported);
+        assert!(!found[1].supported);
+        assert_eq!(found[0].pid, found[1].pid);
+        assert!(found[0].compatibility().contains("2.04"));
+        assert!(found[1].compatibility().contains("Détection seule"));
         assert_eq!(found[0].count, 1);
     }
     #[test]
@@ -220,6 +254,7 @@ mod tests {
         assert_eq!(found.len(), 3);
         assert_eq!((found[0].pid, found[0].count), (0x007d, 1));
         assert_eq!((found[1].pid, found[1].count), (0x02a6, 2));
+        assert!(found[1].compatibility().contains("Plusieurs"));
         assert_eq!(found[2].name, "Modèle inconnu");
         assert!(!found[2].supported);
         assert!(usb_product(r"rzcontrol\vid_1532&pid_02a6\A").is_none());
