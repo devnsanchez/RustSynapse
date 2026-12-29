@@ -296,7 +296,7 @@ fn extended_keys_preserve_modifiers_and_reserved_keys() {
         assert!(is_mouse(key) && is_wheel(key));
         let mut b = assignment(key, 0, "Test".into(), Some("F8")).unwrap();
         b.set_playback(Playback::Held(100));
-        assert!(compatible(&[b], &[]).is_err());
+        assert!(RuleSet::new(&[]).compatible(&[b]).is_err());
     }
 }
 
@@ -550,7 +550,7 @@ fn modes_and_sources_are_checked_before_installation() {
     let valid = |key, mods, mode| {
         let mut b = assignment(key, mods, "Mouse".into(), Some("A")).unwrap();
         b.set_playback(mode);
-        compatible(&[b], &[]).is_ok()
+        RuleSet::new(&[]).compatible(&[b]).is_ok()
     };
     assert!(valid(VK_F5, 0, Playback::Times(99)));
     assert!(!valid(VK_F5, 0, Playback::Times(0)));
@@ -659,10 +659,10 @@ fn application_and_site_are_terminal_even_in_nested_macros() {
     }
     let mut bound = assignment(VK_F5, 0, "Lien".into(), Some("Site https://example.org")).unwrap();
     bound.set_playback(Playback::Toggle(50));
-    assert!(compatible(&[bound], &[]).is_err());
+    assert!(RuleSet::new(&[]).compatible(&[bound]).is_err());
     let mut clutch = assignment(VK_XBUTTON2, SIDE, "DPI".into(), None).unwrap();
     clutch.set_command(Command::Clutch(400));
-    assert!(compatible(&[clutch], &[]).is_ok());
+    assert!(RuleSet::new(&[]).compatible(&[clutch]).is_ok());
 }
 
 #[test]
@@ -674,7 +674,7 @@ fn phase_boundaries_use_expanded_steps_and_wide_counts() {
             end,
             interval,
         });
-        compatible(&[b], &[]).is_ok()
+        RuleSet::new(&[]).compatible(&[b]).is_ok()
     };
     assert!(valid(VK_F5, 0, 1, 1, 20, "A, B, C"));
     assert!(valid(VK_MBUTTON, SIDE_5, 2, 2, 2000, "A, 10 ms, C ×2"));

@@ -810,6 +810,18 @@ impl Control {
         if self.armed || self.bindings.active() {
             ctx.request_repaint_after(std::time::Duration::from_secs(2));
         }
+        self.updates.poll(&mut self.notice);
+        // Keep servicing RustPilot, tray commands, USB results and safety
+        // checks in the background. Stateful input panels must still see
+        // focus loss, and a requested close must run the unsaved draft dialog.
+        if ctx.input(|i| i.viewport().minimized == Some(true) && !i.viewport().close_requested())
+            && !matches!(self.page, Page::Lab | Page::Macros)
+            && !self.map_ui.detecting()
+            && !self.measurement.active()
+        {
+            self.finish_frame();
+            return;
+        }
         let previous = self.page;
         self.navigation(root);
         if self.page != previous && matches!(self.notice, Some(Ok(_))) {
@@ -848,6 +860,14 @@ impl Control {
                         ui.add_space(8.);
                     });
             });
+        self.finish_frame();
+        self.question(ctx);
+        if !matches!(self.dialog, Some(Question::Import)) {
+            self.incoming = None;
+        }
+    }
+
+    fn finish_frame(&mut self) {
         if self.auto && self.config.profiles != self.saved.profiles {
             self.stop_auto();
             self.notice = Some(Ok("Profil modifié. Changement automatique suspendu.".into()));
@@ -869,10 +889,6 @@ impl Control {
             self.stop_auto();
         }
         self.check_session();
-        self.question(ctx);
-        if !matches!(self.dialog, Some(Question::Import)) {
-            self.incoming = None;
-        }
     }
 }
 

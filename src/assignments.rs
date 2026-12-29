@@ -189,8 +189,16 @@ impl Bindings {
     }
 
     pub(crate) fn compile(&self, rules: &[Rule]) -> Result<Vec<Binding>, String> {
+        self.compile_with(&mut shortcuts::RuleSet::new(rules))
+    }
+
+    pub(crate) fn compile_with(
+        &self,
+        library: &mut shortcuts::RuleSet<'_>,
+    ) -> Result<Vec<Binding>, String> {
         self.validate()?;
-        let mut compiled = Vec::new();
+        let rules = library.rules();
+        let mut compiled = Vec::with_capacity(self.entries.len());
         for entry in &self.entries {
             let expanded;
             let command_label;
@@ -242,7 +250,7 @@ impl Bindings {
                 }
             }
         }
-        shortcuts::compatible(&compiled, rules)?;
+        library.compatible(&compiled)?;
         Ok(compiled)
     }
 }

@@ -1,4 +1,6 @@
-# RustSynapse 0.10.7 pour Windows x64
+# RustSynapse 0.10.8 pour Windows x64
+
+Cette version réutilise le rendu des pages inchangées et accélère la validation des profils. Les [mesures de performance](docs/performances-0.10.7.md) comparent la version 0.10.7 aux optimisations préparées pour la 0.10.8.
 
 Version locale indépendante de Razer, développée à partir des [sources de RustSynapse 0.3.0](https://github.com/Drumkill/RustSynapse/tree/v0.3.0). Installe le [MSI Windows x64](https://github.com/devnsanchez/RustSynapse/releases/latest) et ouvre **RustSynapse** depuis Démarrer. Les fonctions clavier et souris ne demandent aucun compte ni pilote supplémentaire. La sortie Xbox facultative nécessite un bus ViGEm déjà opérationnel. RustSynapse ne l’installe pas et ne l’active pas.
 

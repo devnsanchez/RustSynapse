@@ -375,10 +375,15 @@ impl Scene {
     pub fn frame(&self) -> Result<[Rgb; CELLS], String> {
         self.validate()?;
         let mut rgb = [[0; 3]; CELLS];
-        for layer in self.layers.iter().filter(|l| l.visible) {
+        for layer in self.layers.iter().filter(|l| l.visible && l.opacity != 0) {
+            let weight = f32::from(layer.opacity) / 100.;
             for (dst, src) in rgb.iter_mut().zip(&layer.pixels) {
                 if let Some(color) = src {
-                    *dst = mix(*dst, *color, f32::from(layer.opacity) / 100.);
+                    *dst = if layer.opacity == 100 {
+                        *color
+                    } else {
+                        mix(*dst, *color, weight)
+                    };
                 }
             }
         }
@@ -460,6 +465,71 @@ mod tests {
         period_secs: 7,
         reverse: true,
     };
+
+    // Warm up for one batch, then report percentiles of 41 batch means in ns/frame.
+    // No device I/O, egui or screen presentation is included.
+    #[test]
+    #[ignore = "release microbenchmark"]
+    fn bench_studio_composite() {
+        use std::{hint::black_box, time::Instant};
+
+        let base = Scene::default();
+        let mut layered = base.clone();
+        layered.layers[1].pixels.fill(Some([141, 147, 23]));
+        layered.layers[2].pixels.fill(Some([237, 61, 93]));
+        let mut mixed = layered.clone();
+        mixed.layers[1].opacity = 52;
+        mixed.layers[2].opacity = 78;
+        let mut zero = layered.clone();
+        zero.layers[1].opacity = 0;
+        zero.layers[2].opacity = 0;
+        let mut per_layer = mixed.clone();
+        for (i, layer) in per_layer.layers.iter_mut().enumerate() {
+            layer.motion = Some(Motion {
+                effect: [Movement::Radar, Movement::Wave, Movement::Vertical][i],
+                ..Motion::default()
+            });
+        }
+        for (name, scene, effect) in [
+            ("default", &base, Movement::Still),
+            ("opaque", &layered, Movement::Still),
+            ("mixed", &mixed, Movement::Still),
+            ("zero", &zero, Movement::Still),
+            ("wave", &base, Movement::Wave),
+            ("radar", &base, Movement::Radar),
+            ("layers", &per_layer, Movement::Layers),
+        ] {
+            let motion = Motion {
+                effect,
+                ..Motion::default()
+            };
+            let mut timings = Vec::new();
+            for run in 0..=41 {
+                let t = Instant::now();
+                for n in 0..1000 {
+                    let scene = black_box(scene);
+                    let rgb = if effect == Movement::Still {
+                        scene.frame().unwrap()
+                    } else {
+                        motion
+                            .frame(scene, Duration::from_millis(n * 7))
+                            .unwrap()
+                            .frame()
+                            .unwrap()
+                    };
+                    black_box(rgb);
+                }
+                if run > 0 {
+                    timings.push(t.elapsed().as_nanos() / 1000);
+                }
+            }
+            timings.sort_unstable();
+            eprintln!(
+                "{name} ns p50={} p95={} p99={}",
+                timings[20], timings[38], timings[40]
+            );
+        }
+    }
 
     #[test]
     fn layer_motion_is_opt_in_and_old_scenes_keep_their_encoding() {
@@ -787,6 +857,30 @@ mod tests {
             [[0; 3], [128; 3], [255; 3]]
         );
     }
+
+    #[test]
+    fn composition_matches_interpolation_for_every_opacity() {
+        let mut scene = Scene::default();
+        for (i, pixel) in scene.layers[1].pixels.iter_mut().enumerate() {
+            *pixel = match i % 3 {
+                0 => None,
+                1 => Some([0; 3]),
+                _ => Some([255, i as u8, 128]),
+            };
+        }
+        scene.layers[2].pixels.fill(Some([0, 0, 255]));
+        scene.layers[2].visible = false;
+        for opacity in 0..=100 {
+            scene.layers[1].opacity = opacity;
+            let expected = std::array::from_fn(|i| {
+                let base = scene.layers[0].pixels[i].unwrap();
+                scene.layers[1].pixels[i]
+                    .map_or(base, |color| mix(base, color, f32::from(opacity) / 100.))
+            });
+            assert_eq!(scene.frame().unwrap(), expected, "opacity={opacity}");
+        }
+    }
+
     #[test]
     fn rejects_wrong_geometry_and_invalid_opacity() {
         let mut scene = Scene::default();

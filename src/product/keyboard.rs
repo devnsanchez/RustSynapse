@@ -31,6 +31,34 @@ impl Model {
         }
     }
 
+    fn cropped(self) -> Option<::image::RgbaImage> {
+        let crop = self.calibration().0;
+        Some(
+            ::image::load_from_memory(self.image())
+                .ok()?
+                .crop_imm(
+                    crop.min.x as u32,
+                    crop.min.y as u32,
+                    crop.width() as u32,
+                    crop.height() as u32,
+                )
+                .into_rgba8(),
+        )
+    }
+
+    fn photo(self, ctx: &Context) -> Option<TextureHandle> {
+        let id = Id::new(("keybed/photo", self as u8));
+        if let Some(texture) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
+            return Some(texture);
+        }
+        let img = self.cropped()?;
+        let size = [img.width() as usize, img.height() as usize];
+        let photo = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+        let texture = ctx.load_texture("keyboard/photo", photo, TextureOptions::LINEAR);
+        ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+        Some(texture)
+    }
+
     // Visible case, origin of Escape, distance between key centres, in photo pixels.
     fn calibration(self) -> (Rect, Pos2, f32) {
         match self {
@@ -143,6 +171,15 @@ impl Board {
     /// Separate the plate and the backlight once per model. The same texture
     /// coordinates are used for static editing, animated frames and assignments.
     pub(crate) fn paint(&self, p: &Painter, keys: &[Keycap], lights: Option<&[Rgb; CELLS]>) {
+        let unit = Rect::from_min_max(Pos2::ZERO, pos2(1., 1.));
+        // The unlit editors only need the photo. The Studio only needs the
+        // two LED layers. Keep each mode lazy even on the first visit.
+        let Some(lights) = lights else {
+            if let Some(photo) = self.model.photo(p.ctx()) {
+                p.image(photo.id(), self.case, unit, Color32::WHITE);
+            }
+            return;
+        };
         let id = Id::new(("keybed", self.model as u8));
         let cached = p.ctx().data(|d| d.get_temp::<Textures>(id));
         let Some(textures) = cached.or_else(|| {
@@ -152,13 +189,10 @@ impl Board {
         }) else {
             return;
         };
-        let unit = Rect::from_min_max(Pos2::ZERO, pos2(1., 1.));
-        let Some(lights) = lights else {
-            p.image(textures.photo.id(), self.case, unit, Color32::WHITE);
-            return;
-        };
         p.image(textures.plate.id(), self.case, unit, Color32::WHITE);
         let mut glow = Mesh::with_texture(textures.light.id());
+        glow.reserve_vertices(keys.len() * 4);
+        glow.reserve_triangles(keys.len() * 2);
         let uv = emath::RectTransform::from_to(self.case, unit);
         for key in keys {
             let r = self
@@ -174,27 +208,16 @@ impl Board {
 
 #[derive(Clone)]
 struct Textures {
-    photo: TextureHandle,
     plate: TextureHandle,
     light: TextureHandle,
 }
 
 impl Textures {
     fn load(ctx: &Context, model: Model) -> Option<Self> {
-        let crop = model.calibration().0;
-        let img = ::image::load_from_memory(model.image())
-            .ok()?
-            .crop_imm(
-                crop.min.x as u32,
-                crop.min.y as u32,
-                crop.width() as u32,
-                crop.height() as u32,
-            )
-            .to_rgba8();
+        let img = model.cropped()?;
         let size = [img.width() as usize, img.height() as usize];
-        let photo = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
         let mut plate = ColorImage::filled(size, Color32::TRANSPARENT);
-        let mut light = plate.clone();
+        let mut light = ColorImage::filled(size, Color32::TRANSPARENT);
         for (i, px) in img.pixels().enumerate() {
             let [r, g, b, a] = px.0;
             let peak = r.max(g).max(b);
@@ -213,7 +236,6 @@ impl Textures {
         }
         let load = |name, img| ctx.load_texture(name, img, TextureOptions::LINEAR);
         Some(Self {
-            photo: load("keyboard/photo", photo),
             plate: load("keyboard/plate", plate),
             light: load("keyboard/backlight", light),
         })
@@ -255,6 +277,33 @@ pub(crate) fn assert_native_legends(frame: &FullOutput) -> Rect {
 mod tests {
     use super::*;
     use crate::studio_ui::keyboard;
+
+    #[test]
+    fn only_load_the_needed_keyboard_textures_once() {
+        let keys = keyboard(false);
+        let model = Model::Huntsman;
+        let board = Board::fit(model, model.calibration().0);
+        let lights = [[80, 60, 200]; CELLS];
+        for start_lit in [true, false] {
+            let ctx = Context::default();
+            let paint = |lit: bool| {
+                let out = ctx.run_ui(RawInput::default(), |ui| {
+                    board.paint(ui.painter(), &keys, lit.then_some(&lights));
+                });
+                out.textures_delta
+                    .set
+                    .iter()
+                    .filter(|(id, delta)| {
+                        *id != TextureId::default() && delta.image.size() == [2048, 640]
+                    })
+                    .count()
+            };
+            assert_eq!(paint(start_lit), if start_lit { 2 } else { 1 });
+            assert_eq!(paint(start_lit), 0);
+            assert_eq!(paint(!start_lit), if start_lit { 1 } else { 2 });
+            assert_eq!(paint(start_lit), 0);
+        }
+    }
 
     #[test]
     fn both_huntsman_sources_match_the_verified_french_images() {

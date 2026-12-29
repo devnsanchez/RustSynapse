@@ -67,12 +67,14 @@ impl Profile {
         }
     }
 
-    pub fn apps(&self) -> impl Iterator<Item = String> + '_ {
+    fn app_names(&self) -> impl Iterator<Item = &str> {
         self.exe
             .split([',', ';'])
             .map(str::trim)
             .filter(|s| !s.is_empty())
-            .map(str::to_lowercase)
+    }
+    pub fn apps(&self) -> impl Iterator<Item = String> + '_ {
+        self.app_names().map(str::to_lowercase)
     }
     pub fn settings(&self, device: Device) -> Settings {
         self.devices[device as usize]
@@ -196,6 +198,8 @@ impl Config {
             return Err("Liste de profils incorrecte.".into());
         }
         let mut apps = std::collections::BTreeSet::new();
+        let mut names = std::collections::HashSet::new();
+        let mut library = shortcuts::RuleSet::new(&self.rules);
         if self.profiles.iter().filter(|p| p.desktop).count() > 1 {
             return Err("Choisis un seul profil de retour au bureau.".into());
         }
@@ -217,7 +221,7 @@ impl Config {
                     .validate()
                     .map_err(|e| format!("Animation Studio de « {name} » invalide. {e}"))?;
             }
-            p.assignments.validate_with_rules(&self.rules)?;
+            p.assignments.compile_with(&mut library)?;
             for e in &p.assignments.entries {
                 if let crate::assignments::Action::Command(c) = &e.action
                     && let Some(target) = c.profile()
@@ -232,16 +236,13 @@ impl Config {
                     i + 1
                 ));
             }
-            if self.profiles[..i]
-                .iter()
-                .any(|a| a.name.trim().to_lowercase() == name.to_lowercase())
-            {
+            if self.profiles.len() > 1 && !names.insert(name.to_lowercase()) {
                 return Err(format!("Le nom « {name} » est déjà utilisé."));
             }
             if let Some(live) = &p.live {
                 live.validate()?;
             }
-            if p.apps().count() > 32 || p.exe.len() > 8192 {
+            if p.exe.len() > 8192 || p.app_names().nth(32).is_some() {
                 return Err(format!("Trop de programmes pour « {name} »."));
             }
             for exe in p.apps() {
@@ -255,7 +256,7 @@ impl Config {
                         "{name} : indiquez uniquement le nom du fichier .exe."
                     ));
                 }
-                if !apps.insert(exe.clone()) {
+                if let Some(exe) = apps.replace(exe) {
                     return Err(format!("Association en double pour {exe}."));
                 }
             }
@@ -270,7 +271,9 @@ impl Config {
         }) {
             return Err("Dossier ou référence de macro incorrecte.".into());
         }
-        shortcuts::validate(&self.rules)
+        // The selected index check guarantees at least one profile. Its
+        // compilation validates every rule, even without any assignments.
+        Ok(())
     }
 
     pub fn path() -> Result<PathBuf, String> {
@@ -359,6 +362,115 @@ impl Config {
 mod tests {
     use super::*;
     use rustsynapse::studio::{Motion, Movement};
+
+    #[test]
+    fn profile_validation_checks_every_mapping_and_discards_parsed_rules() {
+        use crate::assignments::{Action, Layer};
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_A;
+
+        let mut cfg = Config::default();
+        cfg.duplicate();
+        cfg.rules.push(Rule {
+            name: "Essai".into(),
+            trigger: "Ctrl+A".into(),
+            sequence: "Ctrl+C".into(),
+        });
+        cfg.validate().unwrap();
+        cfg.current_mut().assignments.layer = Layer::Ctrl;
+        cfg.current_mut()
+            .assignments
+            .set(VK_A, true, Action::Disabled);
+        cfg.selected = 0;
+        assert_eq!(
+            cfg.validate().unwrap_err(),
+            "Un raccourci de macro utilise déjà cette affectation."
+        );
+        cfg.rules[0].trigger.clear();
+        cfg.validate().unwrap();
+        cfg.rules[0].trigger = "Ctrl+V".into();
+        cfg.rules[0].sequence = "Ctrl+A".into();
+        assert!(cfg.validate().is_err());
+        cfg.rules[0].trigger.clear();
+        cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn profile_validation_checks_unassigned_rules_and_preserves_error_order() {
+        use crate::assignments::Action;
+
+        let mut cfg = Config::default();
+        cfg.duplicate();
+        cfg.rules.push(Rule {
+            name: "Essai".into(),
+            sequence: "Macro Absente".into(),
+            ..Rule::default()
+        });
+        let err = shortcuts::validate(&cfg.rules).unwrap_err();
+        assert_eq!(cfg.validate().unwrap_err(), err);
+        cfg.profiles[0]
+            .assignments
+            .set(5, false, Action::Text(String::new()));
+        assert_eq!(
+            cfg.validate().unwrap_err(),
+            cfg.profiles[0].assignments.validate().unwrap_err()
+        );
+    }
+
+    #[test]
+    fn profile_validation_preserves_unicode_names_and_program_limit() {
+        let mut cfg = Config::default();
+        cfg.current_mut().name = "École".into();
+        cfg.duplicate();
+        cfg.current_mut().name = "  école  ".into();
+        assert!(cfg.validate().unwrap_err().contains("déjà utilisé"));
+        cfg.current_mut().name = "Jeux".into();
+        cfg.current_mut().exe = (0..32)
+            .map(|i| format!("Jeu{i}.exe"))
+            .collect::<Vec<_>>()
+            .join(" ;, ");
+        cfg.validate().unwrap();
+        cfg.current_mut().exe.push_str("; autre.exe");
+        assert!(cfg.validate().unwrap_err().contains("Trop de programmes"));
+    }
+
+    #[test]
+    #[ignore = "Mesure locale en release, sans accès matériel"]
+    fn benchmark_profile_validation() {
+        use std::{hint::black_box, time::Instant};
+
+        for (profiles, rules, batch) in [(1, 0, 1000), (12, 32, 10), (MAX_PROFILES, 128, 1)] {
+            let mut cfg = Config::default();
+            for _ in 1..profiles {
+                cfg.duplicate();
+            }
+            for (i, profile) in cfg.profiles.iter_mut().enumerate() {
+                profile.exe = format!("App{i}.exe, Jeu{i}.exe");
+            }
+            cfg.rules = (0..rules)
+                .map(|i| Rule {
+                    name: format!("Action {i}"),
+                    sequence: "Ctrl+C, 150 ms, Ctrl+V".into(),
+                    ..Rule::default()
+                })
+                .collect();
+            for _ in 0..5 {
+                cfg.validate().unwrap();
+            }
+            let mut samples = [0; 31];
+            for sample in &mut samples {
+                let start = Instant::now();
+                for _ in 0..batch {
+                    black_box(&cfg).validate().unwrap();
+                }
+                *sample = start.elapsed().as_nanos() / batch;
+            }
+            samples.sort_unstable();
+            println!(
+                "{profiles} profils, {rules} macros, ns/validation p50={} p95={} max={}",
+                samples[15], samples[29], samples[30]
+            );
+        }
+    }
 
     #[test]
     fn dock_palette_is_optional_and_never_arms_usb_or_profile_writes() {

@@ -1,5 +1,6 @@
 //! Single owner of hardware I/O. Only explicit Apply and armed application links enqueue writes.
 use std::{
+    collections::HashMap,
     mem::size_of,
     os::windows::io::{FromRawHandle, OwnedHandle},
     sync::mpsc::{self, Receiver, RecvTimeoutError, Sender},
@@ -52,15 +53,27 @@ impl Snapshot {
     }
 }
 
+const SYNAPSE_NAMES: &[&str] = &[
+    "RazerAppEngine.exe",
+    "Razer Synapse.exe",
+    "Razer Synapse 3.exe",
+];
 pub(crate) fn synapse_running() -> bool {
-    process_running(&[
-        "RazerAppEngine.exe",
-        "Razer Synapse.exe",
-        "Razer Synapse 3.exe",
-    ])
+    process_running(SYNAPSE_NAMES)
 }
 pub(crate) fn rocket_league() -> bool {
     process_running(&["RocketLeague.exe"])
+}
+fn matches_process(exe: &[u16], names: &[&str]) -> bool {
+    // All watched executables have ASCII names. Compare the UTF-16 field
+    // directly; truncating a non-ASCII unit to a byte could cause a false hit.
+    let n = exe.iter().position(|&x| x == 0).unwrap_or(exe.len());
+    names.iter().any(|name| {
+        name.len() == n
+            && exe.iter().zip(name.bytes()).all(|(&unit, byte)| {
+                u8::try_from(unit).is_ok_and(|value| value.eq_ignore_ascii_case(&byte))
+            })
+    })
 }
 fn process_running(names: &[&str]) -> bool {
     // SAFETY: this is a read-only snapshot of process names. OwnedHandle always closes it.
@@ -76,13 +89,7 @@ fn process_running(names: &[&str]) -> bool {
         };
         let mut more = Process32FirstW(handle, &mut item);
         while more != 0 {
-            let n = item
-                .szExeFile
-                .iter()
-                .position(|&x| x == 0)
-                .unwrap_or(item.szExeFile.len());
-            let name = String::from_utf16_lossy(&item.szExeFile[..n]);
-            if names.iter().any(|s| name.eq_ignore_ascii_case(s)) {
+            if matches_process(&item.szExeFile, names) {
                 return true;
             }
             more = Process32NextW(handle, &mut item);
@@ -253,11 +260,30 @@ fn write(profile: &Profile, scope: Scope) -> Result<String, String> {
 #[derive(Default)]
 struct Links {
     profiles: Vec<Profile>,
+    apps: HashMap<String, usize>,
+    desktop: Option<usize>,
     candidate: Option<usize>,
     last: Option<usize>,
 }
 
 impl Links {
+    fn new(profiles: Vec<Profile>) -> Self {
+        // Job::Auto replaces the entire list. Normalize each link once rather
+        // than splitting and lowercasing the full library on every sample.
+        let mut apps = HashMap::new();
+        for (index, profile) in profiles.iter().enumerate() {
+            for exe in profile.apps() {
+                apps.entry(exe).or_insert(index);
+            }
+        }
+        Self {
+            apps,
+            desktop: profiles.iter().position(|p| p.desktop),
+            profiles,
+            ..Self::default()
+        }
+    }
+
     /// Require two consecutive samples. Keep the last profile when leaving a game.
     fn ready(&mut self, exe: Option<&str>) -> Option<usize> {
         // Never switch on an unknown, closing or protected foreground window.
@@ -265,16 +291,7 @@ impl Links {
             self.candidate = None;
             return None;
         };
-        let next = self
-            .profiles
-            .iter()
-            .position(|p| p.apps().any(|app| app == exe))
-            .or_else(|| {
-                self.profiles
-                    .iter()
-                    .position(|p| p.desktop)
-                    .filter(|_| self.last.is_some())
-            });
+        let next = self.apps.get(exe).copied().or(self.last.and(self.desktop));
         let stable = self.candidate == next;
         self.candidate = next;
         if !stable || self.last == next {
@@ -650,10 +667,7 @@ impl Worker {
                     }
                     Ok(Job::Auto(profiles, shown)) => {
                         authorized = shown;
-                        links = Links {
-                            profiles,
-                            ..Links::default()
-                        };
+                        links = Links::new(profiles);
                         false
                     }
                     Err(RecvTimeoutError::Timeout) => {
@@ -763,13 +777,128 @@ mod tests {
     use crate::profiles::Config;
 
     #[test]
+    #[ignore = "Release microbenchmark; synthetic data only"]
+    fn profile_worker_lookups() {
+        use std::hint::black_box;
+
+        fn measure(label: &str, batch: usize, mut run: impl FnMut()) {
+            let mut timings = Vec::new();
+            for sample in 0..110 {
+                let start = Instant::now();
+                for _ in 0..batch {
+                    run();
+                }
+                if sample >= 10 {
+                    timings.push(start.elapsed().as_nanos() / batch as u128);
+                }
+            }
+            timings.sort_unstable();
+            println!(
+                "{label} p50/p95/p99 (ns) = {}/{}/{}",
+                timings[49], timings[94], timings[98]
+            );
+        }
+
+        let entries: Vec<_> = (0..256)
+            .map(|i| {
+                let mut entry = [0_u16; 260];
+                for (unit, value) in entry
+                    .iter_mut()
+                    .zip(format!("service-{i:05}.exe").encode_utf16())
+                {
+                    *unit = value;
+                }
+                entry
+            })
+            .collect();
+        measure("256 processes (UTF-16 conversion)", 32, || {
+            black_box(black_box(&entries).iter().any(|e| {
+                let n = e.iter().position(|&x| x == 0).unwrap_or(e.len());
+                let name = String::from_utf16_lossy(&e[..n]);
+                SYNAPSE_NAMES.iter().any(|s| name.eq_ignore_ascii_case(s))
+            }));
+        });
+        measure("256 processes (direct)", 32, || {
+            black_box(
+                black_box(&entries)
+                    .iter()
+                    .any(|e| matches_process(e, SYNAPSE_NAMES)),
+            );
+        });
+
+        let cfg = Config::default();
+        for (count, apps, batch) in [(4, 2, 1024), (128, 32, 4)] {
+            let profiles = (0..count)
+                .map(|i| {
+                    let mut p = cfg.current().clone();
+                    p.exe = (0..apps)
+                        .map(|j| format!("Game-{i}-{j}.exe"))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    p
+                })
+                .collect();
+            let mut links = Links::new(profiles);
+            let label = format!("{count} profiles x {apps} apps");
+            measure(&format!("{label} (scan)"), batch, || {
+                let exe = black_box("other.exe");
+                black_box(
+                    links
+                        .profiles
+                        .iter()
+                        .position(|p| p.apps().any(|app| app == exe))
+                        .or_else(|| links.profiles.iter().position(|p| p.desktop)),
+                );
+            });
+            measure(&format!("{label} (index)"), 1024, || {
+                black_box(links.ready(black_box(Some("other.exe"))));
+            });
+        }
+    }
+
+    #[test]
+    fn process_names_match_exactly_through_the_first_wide_nul() {
+        for &name in SYNAPSE_NAMES.iter().chain(&["RocketLeague.exe"]) {
+            let names = &[name];
+            let wide = |s: &str| s.encode_utf16().collect::<Vec<_>>();
+            assert!(matches_process(&wide(name), names));
+            assert!(matches_process(
+                &wide(&format!("{}\0ignored", name.to_uppercase())),
+                names
+            ));
+            assert!(!matches_process(&wide(&format!("{name}.old")), names));
+            assert!(!matches_process(&wide(&name[1..]), names));
+            let mut other = wide(name);
+            for unit in [0x0152, 0xd800, 0] {
+                other[0] = unit;
+                assert!(!matches_process(&other, names));
+            }
+        }
+    }
+
+    #[test]
+    fn profile_links_preserve_unicode_and_first_match_and_reset_on_replacement() {
+        let mut cfg = Config::default();
+        cfg.current_mut().exe = " ÉDITEUR.Exe ; jeu.exe, ".into();
+        cfg.duplicate();
+        cfg.current_mut().exe = "jeu.exe, Autre.exe".into();
+        let mut links = Links::new(cfg.profiles.clone());
+        assert_eq!(links.ready(Some("éditeur.exe")), None);
+        assert_eq!(links.ready(Some("jeu.exe")), Some(0));
+        assert_eq!(links.ready(Some("autre.exe")), None);
+        cfg.current_mut().exe = "nouveau.exe".into();
+        links = Links::new(cfg.profiles);
+        assert_eq!(links.ready(Some("autre.exe")), None);
+        assert_eq!(links.ready(Some("autre.exe")), None);
+        assert_eq!(links.ready(Some("nouveau.exe")), None);
+        assert_eq!(links.ready(Some("nouveau.exe")), Some(1));
+    }
+
+    #[test]
     fn one_application_per_stable_foreground_change() {
         let mut cfg = Config::default();
         cfg.current_mut().exe = "Game.exe".into();
-        let mut links = Links {
-            profiles: cfg.profiles,
-            ..Default::default()
-        };
+        let mut links = Links::new(cfg.profiles);
         let actual = [
             "game.exe", "chat.exe", "game.exe", "game.exe", "game.exe", "chat.exe", "chat.exe",
             "game.exe", "game.exe",
@@ -787,10 +916,7 @@ mod tests {
         cfg.current_mut().desktop = true;
         cfg.duplicate();
         cfg.current_mut().exe = "Game.exe,launcher.exe".into();
-        let mut links = Links {
-            profiles: cfg.profiles,
-            ..Default::default()
-        };
+        let mut links = Links::new(cfg.profiles);
         let apps = [
             Some("desk.exe"),
             Some("desk.exe"),

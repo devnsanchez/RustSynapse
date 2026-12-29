@@ -174,19 +174,45 @@ pub(crate) fn original(ui: &mut Ui, pid: u16) {
     photo(ui.painter(), area, pid);
 }
 
+fn decode_photo(bytes: &[u8]) -> Option<ColorImage> {
+    let img = ::image::load_from_memory(bytes).ok()?;
+    let size = [img.width() as usize, img.height() as usize];
+    // Both Huntsman photos are RGB. Avoid expanding the full image to a
+    // temporary RGBA buffer before creating egui's own pixels.
+    Some(if let Some(rgb) = img.as_rgb8() {
+        ColorImage::from_rgb(size, rgb.as_raw())
+    } else {
+        ColorImage::from_rgba_unmultiplied(size, img.into_rgba8().as_raw())
+    })
+}
+
 fn texture(p: &Painter, id: Id, bytes: &[u8]) -> Option<TextureHandle> {
     let ctx = p.ctx();
     if let Some(texture) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Some(texture);
     }
-    let rgba = ::image::load_from_memory(bytes).ok()?.to_rgba8();
-    let image = ColorImage::from_rgba_unmultiplied(
-        [rgba.width() as usize, rgba.height() as usize],
-        rgba.as_raw(),
-    );
+    let image = decode_photo(bytes)?;
     let texture = ctx.load_texture("product/photo", image, TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
     Some(texture)
+}
+
+#[test]
+fn product_photos_keep_their_exact_color_and_alpha() {
+    for product in [
+        Product::Huntsman,
+        Product::DeathStalker,
+        Product::DeathAdder,
+        Product::Dock,
+    ] {
+        let bytes = product.data().0;
+        let before = ::image::load_from_memory(bytes).unwrap().to_rgba8();
+        let size = [before.width() as usize, before.height() as usize];
+        assert!(
+            decode_photo(bytes).unwrap()
+                == ColorImage::from_rgba_unmultiplied(size, before.as_raw())
+        );
+    }
 }
 
 #[test]

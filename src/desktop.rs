@@ -1,7 +1,8 @@
 //! One native Windows viewport, painted directly into a software bitmap on demand.
 use crate::{Control, studio_ui::keyboard_preview::KeyboardPreview, theme};
 use egui::{Context, ViewportBuilder, ViewportCommand, ViewportEvent, ViewportId};
-use egui_software_backend::{BufferMutRef, ColorFieldOrder, EguiSoftwareRender};
+mod paint;
+pub(crate) use paint::Painter;
 use std::{error::Error, num::NonZeroU32, rc::Rc, time::Instant};
 use winit::{
     application::ApplicationHandler,
@@ -56,7 +57,7 @@ struct View {
     input: egui_winit::State,
     surface: softbuffer::Surface<OwnedDisplayHandle, Rc<Window>>,
     window: Rc<Window>,
-    renderer: EguiSoftwareRender,
+    renderer: Painter,
     closing: bool,
     next_wake_check: Instant,
 }
@@ -129,7 +130,7 @@ impl Desktop {
             input,
             surface,
             window,
-            renderer: EguiSoftwareRender::new(ColorFieldOrder::Bgra).with_caching(false),
+            renderer: Painter::default(),
             closing: false,
             next_wake_check: Instant::now(),
         });
@@ -306,6 +307,11 @@ impl View {
         let mut raw = self.input.take_egui_input(&self.window);
         let info = raw.viewports.entry(ViewportId::ROOT).or_default();
         egui_winit::update_viewport_info(info, ctx, &self.window, ctx.cumulative_frame_nr() == 0);
+        // A window hidden in the tray is not necessarily minimized by Windows.
+        let background = self.background();
+        if background {
+            info.minimized = Some(true);
+        }
         let requested = std::mem::take(&mut self.closing);
         if requested {
             info.events.push(ViewportEvent::Close);
@@ -327,7 +333,9 @@ impl View {
                         self.window.has_focus(),
                     )
                 });
-                preview.ui(ui);
+                if !background {
+                    preview.ui(ui);
+                }
             }
         });
         self.input
@@ -361,26 +369,29 @@ impl View {
 
         let size = self.window.inner_size();
         let ppp = output.pixels_per_point;
-        if size.width == 0 || size.height == 0 || self.background() {
+        let hidden = self.background();
+        if background && !hidden {
+            // A tray command just restored us. Layout was skipped for this
+            // frame, so wait for fresh viewport input before presenting.
+            self.window.request_redraw();
+        }
+        if size.width == 0 || size.height == 0 || background || hidden {
             // Release the full-size GDI bitmap but retain egui's font atlas
             // and keep applying incremental texture updates while minimized.
             self.surface.resize(NonZeroU32::MIN, NonZeroU32::MIN)?;
-            self.renderer
-                .render_to_canvas(1, 1, &[], &output.textures_delta, ppp);
+            self.renderer.suspend(&output.textures_delta, ppp);
             return Ok(());
         }
         self.surface
             .resize(size.width.try_into()?, size.height.try_into()?)?;
         let shapes = ctx.tessellate(output.shapes, ppp);
         let mut buffer = self.surface.buffer_mut()?;
-        buffer.fill(0);
-        self.renderer.render(
-            &mut BufferMutRef::new(
-                bytemuck::cast_slice_mut(&mut buffer),
-                size.width as usize,
-                size.height as usize,
-            ),
-            &shapes,
+        let age = buffer.age();
+        self.renderer.paint(
+            &mut buffer,
+            [size.width as usize, size.height as usize],
+            age,
+            shapes,
             &output.textures_delta,
             ppp,
         );

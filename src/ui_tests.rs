@@ -3,6 +3,8 @@ use std::sync::mpsc::Receiver;
 
 use super::*;
 
+mod performance;
+
 struct Harness {
     app: Control,
     jobs: Receiver<Job>,

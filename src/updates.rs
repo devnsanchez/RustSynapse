@@ -108,7 +108,7 @@ impl Assistant {
         }
     }
 
-    pub fn menu(&mut self, ui: &mut Ui, notice: &mut Option<Result<String, String>>) {
+    pub fn poll(&mut self, notice: &mut Option<Result<String, String>>) {
         if let Some(rx) = &self.pending {
             match rx.try_recv() {
                 Err(TryRecvError::Empty) => (),
@@ -122,6 +122,9 @@ impl Assistant {
                 }
             }
         }
+    }
+
+    pub fn menu(&mut self, ui: &mut Ui, notice: &mut Option<Result<String, String>>) {
         ui.menu_button(
             concat!("v", env!("CARGO_PKG_VERSION"), " · Mises à jour"),
             |ui| {

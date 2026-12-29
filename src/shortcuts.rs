@@ -386,22 +386,51 @@ pub(crate) fn assignment(
     })
 }
 
-pub(crate) fn compatible(assignments: &[Binding], rules: &[Rule]) -> Result<(), String> {
-    for b in assignments {
-        actions::validate_playback(b).map_err(|why| format!("{} · {why}", b.name))?;
+/// Shared only for the lifetime of one immutable library validation.
+pub(crate) struct RuleSet<'a> {
+    rules: &'a [Rule],
+    hotkeys: Option<Vec<Binding>>,
+}
+
+impl<'a> RuleSet<'a> {
+    pub(crate) fn new(rules: &'a [Rule]) -> Self {
+        Self {
+            rules,
+            hotkeys: None,
+        }
     }
-    let mut rules = parse(rules)?;
-    // Button-only rules contribute outputs only in profiles that reference them.
-    rules.retain(|b| b.trigger.key != 0);
-    if assignments
-        .iter()
-        .any(|a| rules.iter().any(|b| b.trigger == a.trigger))
-    {
-        return Err("Un raccourci de macro utilise déjà cette affectation.".into());
+
+    pub(crate) fn rules(&self) -> &[Rule] {
+        self.rules
     }
-    check_overlap(assignments, assignments)?;
-    check_overlap(assignments, &rules)?;
-    check_overlap(&rules, assignments)
+
+    pub(crate) fn compatible(&mut self, assignments: &[Binding]) -> Result<(), String> {
+        for b in assignments {
+            actions::validate_playback(b).map_err(|why| format!("{} · {why}", b.name))?;
+        }
+        // Parse lazily to keep the original priority of validation errors.
+        let hotkeys = match &mut self.hotkeys {
+            Some(bindings) => bindings,
+            slot @ None => {
+                let mut bindings = parse(self.rules)?;
+                // Button-only rules contribute outputs only where assigned.
+                bindings.retain(|b| b.trigger.key != 0);
+                slot.insert(bindings)
+            }
+        };
+        if assignments.is_empty() {
+            return Ok(());
+        }
+        if assignments
+            .iter()
+            .any(|a| hotkeys.iter().any(|b| b.trigger == a.trigger))
+        {
+            return Err("Un raccourci de macro utilise déjà cette affectation.".into());
+        }
+        check_overlap(assignments, assignments)?;
+        check_overlap(assignments, hotkeys)?;
+        check_overlap(hotkeys, assignments)
+    }
 }
 
 pub fn validate(rules: &[Rule]) -> Result<(), String> {
