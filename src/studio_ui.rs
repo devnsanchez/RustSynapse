@@ -427,7 +427,7 @@ impl Editor {
             let selected = !preview && self.tool == Tool::Select && self.selected[k.index];
             let hot = hovered.is_some_and(|h| h.index == k.index);
             let tint = color(frame[k.index]);
-            if !self.raw && self.model == Model::Huntsman {
+            if !self.raw && self.model.native_legends() {
                 // The board already contains the real French legends and per-key lighting.
                 if selected || hot {
                     p.rect_stroke(
@@ -1120,27 +1120,22 @@ mod tests {
                 |ui| editor.preview(ui, &scene, motion, false),
             );
             crate::product::keyboard::assert_native_legends(&output);
-            // The photographed backlight is one textured quad per physical key.
+            // Every key has one illuminated quad with the current tint.
             output
                 .shapes
                 .iter()
                 .find_map(|s| match &s.shape {
-                    Shape::Mesh(mesh)
-                        if mesh.texture_id != TextureId::default()
-                            && mesh.vertices.len() == 105 * 4 =>
-                    {
-                        Some(
-                            mesh.vertices
-                                .as_chunks::<4>()
-                                .0
-                                .iter()
-                                .map(|quad| {
-                                    assert!(quad.iter().all(|v| v.color == quad[0].color));
-                                    quad[0].color
-                                })
-                                .collect::<Vec<_>>(),
-                        )
-                    }
+                    Shape::Mesh(mesh) if mesh.vertices.len() == 105 * 4 => Some(
+                        mesh.vertices
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
+                            .map(|quad| {
+                                assert!(quad.iter().all(|v| v.color == quad[0].color));
+                                quad[0].color
+                            })
+                            .collect::<Vec<_>>(),
+                    ),
                     _ => None,
                 })
                 .expect("éclairage des 105 touches")

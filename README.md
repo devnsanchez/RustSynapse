@@ -1,6 +1,6 @@
-# RustSynapse 0.10.8 pour Windows x64
+# RustSynapse 0.10.9 pour Windows x64
 
-Cette version réutilise le rendu des pages inchangées et accélère la validation des profils. Les [mesures de performance](docs/performances-0.10.7.md) comparent la version 0.10.7 aux optimisations préparées pour la 0.10.8.
+Les nouvelles illustrations AZERTY permettent de régler les appareils hors ligne. La fiche de la souris adapte la ligne de connexion à la place disponible pendant la charge. [Mesures et contrôles des visuels](docs/visuels-0.10.9.md)
 
 Version locale indépendante de Razer, développée à partir des [sources de RustSynapse 0.3.0](https://github.com/Drumkill/RustSynapse/tree/v0.3.0). Installe le [MSI Windows x64](https://github.com/devnsanchez/RustSynapse/releases/latest) et ouvre **RustSynapse** depuis Démarrer. Les fonctions clavier et souris ne demandent aucun compte ni pilote supplémentaire. La sortie Xbox facultative nécessite un bus ViGEm déjà opérationnel. RustSynapse ne l’installe pas et ne l’active pas.
 
@@ -12,19 +12,17 @@ Au démarrage normal puis toutes les six heures, RustPilot vérifie en arrière-
 
 Choisis **Profils → Mettre à jour** ou **Mises à jour → Mettre à jour** en bas de la fenêtre. RustSynapse utilise en priorité l’assistant installé avec RustApps. Une fois la mise à jour acceptée, il attend la fin des opérations et la sauvegarde des réglages avant de redémarrer. Ferme aussi l’aperçu AZERTY s’il est ouvert. Si l’assistant est absent, le même menu donne accès aux [versions sur GitHub](https://github.com/devnsanchez/RustSynapse/releases).
 
-## Photos des périphériques
+## Visuels des périphériques
 
-La licence AGPL du code ne confère pas de droits sur les photographies des produits. Les cinq images de périphériques déjà intégrées sont conservées à l’identique, avec les sources identifiées dans les notes historiques. Aucune autorisation distincte de redistribution des photographies Coolblue et PhonAndroid n’est documentée dans ce dépôt.
+RustSynapse dessine les touches, les boutons et les zones lumineuses à partir des modèles pris en charge. La vue détaillée affiche le clavier complet avec son repose-poignets. Le Studio, les affectations et les réglages analogiques partagent les mêmes repères. Dans **Profils**, **Diagnostic** et la **Zone de test**, survole une vignette pour agrandir le visuel.
 
-Pour regarder le Huntsman dans la nouvelle version tout en gardant une session ouverte, utilise `rustpilot rustsynapse preview.open`. La fenêtre **Aperçu AZERTY** affiche le clavier, sa photo réelle et Chroma Studio. Les essais de couleur restent dans cette fenêtre. Tu peux la fermer avec la croix sans modifier tes profils, ton brouillon ou tes périphériques. La commande `rustpilot rustsynapse preview.status` indique la version et le dernier onglet affiché.
+Pour voir le Huntsman dans la nouvelle version tout en gardant une session ouverte, utilise `rustpilot rustsynapse preview.open`. La fenêtre **Aperçu AZERTY** affiche le clavier, sa vue détaillée et Chroma Studio. Les essais de couleur restent dans cette fenêtre. Tu peux la fermer avec la croix sans modifier tes profils, ton brouillon ou tes périphériques. La commande `rustpilot rustsynapse preview.status` indique la version et le dernier onglet affiché.
 
-Les vues des appareils utilisent les photos des modèles pris en charge, intégrées à RustSynapse. Survole une vignette dans **Profils**, **Diagnostic** ou la **Zone de test** pour voir l’original. La fiche du périphérique montre la couleur du profil sur le produit. Survole son aperçu pour retrouver la photo d’origine.
-
-Le Huntsman V3 Pro apparaît en **AZERTY français** dans les vignettes et les éditeurs. Les lettres, les accents et les symboles figurent sur les touches du visuel d’origine. Un contour indique les touches sélectionnées. L’icône d’appareil photo affiche une [photo du clavier physique avec son repose-poignets](https://www.phonandroid.com/test-razer-huntsman-v3-pro.html). Les [notes de la version 0.10.2](docs/essais-0.10.2.md) détaillent les sources et les contrôles réalisés.
+Si tu disposes déjà des photos calibrées des versions précédentes et du droit de les utiliser, tu peux les conserver dans `%LOCALAPPDATA%\RustSynapse\visuels`. Les fichiers sont vérifiés au premier usage. Une absence ou une différence rétablit le dessin intégré de l’appareil concerné. Les photos restent locales, hors des profils, des exports et de la distribution. Les [notes historiques](docs/essais-0.10.2.md) identifient les sources du clavier.
 
 ## Premiers réglages
 
-1. **Accueil** détecte les appareils Razer USB et HID présents sur le PC. Les modèles disponibles apparaissent avec leurs valeurs lues. Clique sur la photo pour accéder aux réglages. L’icône de diagnostic en haut à droite indique les modèles non pris en charge et les difficultés de lecture.
+1. **Accueil** détecte les appareils Razer USB et HID présents sur le PC. Les modèles disponibles apparaissent avec leurs valeurs lues. Clique sur le visuel pour accéder aux réglages. L’icône de diagnostic en haut à droite indique les modèles non pris en charge et les difficultés de lecture.
 2. **Éclairage synchronisé** applique un effet commun aux appareils cochés. Vérifie la luminosité et confirme l’envoi. La synchronisation porte sur les réglages, chaque appareil conserve sa propre horloge. Les DPI et la fréquence restent inchangés.
 3. **Affectations** ouvre les affectations du périphérique. Active les affectations Windows, les raccourcis et les profils automatiques séparément. Réduis RustSynapse pour les garder actifs. L’icône près de l’horloge permet de le rouvrir.
 4. **Enregistrer** ou **Ctrl+S** conserve sur ce PC les profils, les scènes fixes, les affectations et les macros. **Appliquer** communique avec le matériel après confirmation. Les changements effectués directement dans la mémoire du matériel peuvent persister après fermeture.
@@ -72,7 +70,7 @@ Toute modification enregistrée ou désactivation des commandes concernées annu
 
 ## Chroma Studio
 
-Pour le Huntsman V3 Pro, le Studio utilise la [vue de dessus AZERTY FR du modèle complet](https://www.coolblue.be/fr/produit/943461/razer-huntsman-v3-pro-clavier-gamer-azerty.html). Sélectionne les touches directement sur le clavier pour modifier leurs couleurs. Le mode **Matrice** affiche les coordonnées des LED sur une grille technique. Les deux images sont intégrées à RustSynapse et restent disponibles hors ligne.
+Le Studio affiche les 105 touches du clavier complet en AZERTY français. Sélectionne les touches directement sur le clavier pour modifier leurs couleurs. Le mode **Matrice** affiche les coordonnées des LED sur une grille technique. Les deux vues restent disponibles hors ligne.
 
 1. Ouvre **Scènes** pour commencer avec un modèle, par exemple **Jeu · ZQSD**. Tu peux aussi garder la scène du profil et travailler directement dessus.
 2. Choisis **Sélection**, **Pinceau** ou **Gomme**. Glisse pour sélectionner une zone. Ctrl + clic ajuste la sélection, Alt + clic isole une couleur et le clic droit prélève la couleur d’une touche. Ctrl + A sélectionne tout, Ctrl + Z annule et Ctrl + Y rétablit.
@@ -97,7 +95,7 @@ Avec **VU-mètre audio**, le clavier suit le niveau de la sortie Windows par dé
 ## Essayer les deux couches
 
 1. Dans **Macros**, clique sur **Ajouter une macro**. Nomme-la, par exemple *Copier-coller*. Dans **Séquence → Modifier en texte**, saisis `Ctrl+C, 150 ms, Ctrl+V`. Laisse le raccourci facultatif vide.
-2. Ouvre **Affectations → Sous Windows → Souris**. Sélectionne le repère du bouton 5 sur la photo de la DeathAdder V2 Pro. Sur **Standard**, choisis **Choisir une action → Multimédia → Lecture / pause**.
+2. Ouvre **Affectations → Sous Windows → Souris**. Sélectionne le repère du bouton 5 sur le dessin de la DeathAdder V2 Pro. Sur **Standard**, choisis **Choisir une action → Multimédia → Lecture / pause**.
 3. Passe sur **Hypershift** et sélectionne **Bouton 4** comme bouton à maintenir. Sur le bouton 5, choisis **Macro** et sélectionne *Copier-coller*. Le bouton 4 est désormais réservé à la seconde couche.
 4. **Enregistrer** ou **Ctrl+S** conserve la bibliothèque. **Activer pour cette session** demande confirmation avant de remplacer les commandes dans Windows. Commence dans un document d’essai. Sélectionne du texte, maintiens le bouton 4, clique sur le 5 et relâche les deux boutons.
 5. Pour retrouver les commandes habituelles, clique sur **Désactiver** dans Affectations ou quitte RustSynapse. Réduire la fenêtre garde les commandes actives. Un clic sur l’icône de notification réaffiche la fenêtre.
@@ -145,7 +143,7 @@ Dans **Affectations → Mémoire embarquée**, choisis l’appareil, la touche e
 
 ### DeathAdder V2 Pro
 
-Sur le **récepteur HyperSpeed 007D avec micrologiciel 2.04**, réveille la souris et choisis **Souris → Standard** ou **Hypershift**. Clique sur un repère de la photo, ou choisis la commande dans la liste pour accéder aussi aux deux boutons DPI et au bouton de profil. **Lire l’affectation → Action simple** permet de choisir une commande. **Écrire…** affiche la confirmation. Pour annuler une modification, relis le bouton puis choisis **Restaurer l’original…**. Les clics gauche et droit restent protégés.
+Sur le **récepteur HyperSpeed 007D avec micrologiciel 2.04**, réveille la souris et choisis **Souris → Standard** ou **Hypershift**. Clique sur un repère de la souris, ou choisis la commande dans la liste pour accéder aussi aux deux boutons DPI et au bouton de profil. **Lire l’affectation → Action simple** permet de choisir une commande. **Écrire…** affiche la confirmation. Pour annuler une modification, relis le bouton puis choisis **Restaurer l’original…**. Les clics gauche et droit restent protégés.
 
 **Souris → Relevé des 10 boutons** lit les commandes, clics principaux inclus. Clique sur la valeur d’une couche confirmée pour ouvrir ce bouton et le relire avant modification. Les couches ambiguës sont indiquées explicitement. Dans **Options**, mémorise une référence locale pour comparer un prochain relevé de cette souris et de cette mémoire, ou copie un JSON sans identifiant matériel. Une référence sert à la comparaison uniquement. Elle ne modifie aucun bouton et ne rétablit aucune valeur. Les relevés précédents restent dans le sous-dossier local `affectations/mouse-map-v1` sous la bibliothèque.
 

@@ -46,7 +46,7 @@ pub(crate) fn key_face(
     let (bg, fg) = colors;
     let p = ui.painter();
     let unit = r.height().min(r.width());
-    if model == Model::Huntsman {
+    if model.native_legends() {
         // Preserve the actual legends, including the second and third symbols.
         if selected || fg == ACCENT || bg == LINE {
             let width = if selected { 2_f32 } else { 1_f32 };

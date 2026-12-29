@@ -36,6 +36,17 @@ Copy-Item -LiteralPath "$root\LICENSE" -Destination $Dist
 # Sources correspondantes AGPL, sans les profils ni les exécutables.
 & git -C $root archive --format=zip "--output=$Dist\sources.zip" HEAD
 if ($LASTEXITCODE) { throw 'Création des sources impossible.' }
+$sources = [IO.Compression.ZipFile]::OpenRead((Join-Path $Dist 'sources.zip'))
+try {
+    if ($sources.Entries.FullName -match '^assets/.*\.(?:png|jpe?g)$') {
+        throw 'Les photos locales sont exclues des sources distribuées.'
+    }
+    foreach ($required in 'src/product/art.rs','assets/RustSynapse.ico','rustpilot.json','LICENSE') {
+        if (!$sources.GetEntry($required)) { throw "Source absente du paquet : $required" }
+    }
+} finally {
+    $sources.Dispose()
+}
 & dotnet $Wix build "$PSScriptRoot\Windows.wxs" -arch x64 -d "Version=$version" -d "Root=$root" -d "Dist=$Dist" -pdbtype none -o $msi
 if ($LASTEXITCODE -or !(Test-Path -LiteralPath $msi)) { throw 'Échec de création du MSI.' }
 Get-FileHash -LiteralPath $msi

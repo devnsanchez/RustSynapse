@@ -4,10 +4,7 @@ use crate::studio_ui::Keycap;
 use egui::*;
 use rustsynapse::studio::{CELLS, Rgb};
 
-// Full-size RZ03-04970500-R3F1. Both files already contain French ISO legends.
-const HUNTSMAN: &[u8] = include_bytes!("../../assets/huntsman.png");
-const HUNTSMAN_PHOTO: &[u8] = include_bytes!("../../assets/huntsman-top.jpg");
-const DEATHSTALKER: &[u8] = include_bytes!("../../assets/deathstalker.png");
+use super::Art;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 pub(crate) enum Model {
@@ -24,23 +21,39 @@ impl Model {
         }
     }
 
-    fn image(self) -> &'static [u8] {
+    fn art(self) -> Art {
         match self {
-            Self::Huntsman => HUNTSMAN,
-            Self::DeathStalker => DEATHSTALKER,
+            Self::Huntsman => Art::Huntsman,
+            Self::DeathStalker => Art::DeathStalker,
+        }
+    }
+
+    pub(crate) fn native_legends(self) -> bool {
+        self == Self::Huntsman || self.art().local().is_none()
+    }
+
+    pub(crate) fn detail_photo(self) -> bool {
+        match self {
+            Self::Huntsman => Art::Detail.local().is_some(),
+            Self::DeathStalker => Art::DeathStalker.local().is_some(),
         }
     }
 
     fn cropped(self) -> Option<::image::RgbaImage> {
         let crop = self.calibration().0;
+        let scale = if self == Self::DeathStalker && self.native_legends() {
+            4
+        } else {
+            1
+        };
         Some(
-            ::image::load_from_memory(self.image())
-                .ok()?
+            self.art()
+                .image()
                 .crop_imm(
-                    crop.min.x as u32,
-                    crop.min.y as u32,
-                    crop.width() as u32,
-                    crop.height() as u32,
+                    crop.min.x as u32 * scale,
+                    crop.min.y as u32 * scale,
+                    crop.width() as u32 * scale,
+                    crop.height() as u32 * scale,
                 )
                 .into_rgba8(),
         )
@@ -83,14 +96,22 @@ impl Model {
     pub(crate) fn original(self, ui: &mut Ui) {
         let (source, uv, caption) = match self {
             Self::Huntsman => (
-                HUNTSMAN_PHOTO,
+                Art::Detail,
                 Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)),
-                "Huntsman V3 Pro   ·   AZERTY FR   ·   Photo PhonAndroid",
+                if self.detail_photo() {
+                    "Huntsman V3 Pro   ·   AZERTY FR   ·   Photo PhonAndroid"
+                } else {
+                    "Huntsman V3 Pro   ·   AZERTY FR   ·   Schéma"
+                },
             ),
             Self::DeathStalker => (
-                DEATHSTALKER,
+                Art::DeathStalker,
                 Rect::from_min_max(pos2(0., 0.17), pos2(1., 0.65)),
-                "DeathStalker V2 Pro   ·   Photo QWERTY, repères français dans l’éditeur",
+                if self.detail_photo() {
+                    "DeathStalker V2 Pro   ·   Photo QWERTY, repères français dans l’éditeur"
+                } else {
+                    "DeathStalker V2 Pro   ·   AZERTY FR   ·   Schéma"
+                },
             ),
         };
         if let Some(texture) =
@@ -115,7 +136,11 @@ impl Model {
                     .frame(false)
                     .min_size(Vec2::splat(28.)),
             )
-            .on_hover_text("Voir la photo d’origine du clavier");
+            .on_hover_text(if self.detail_photo() {
+                "Voir la photo d’origine du clavier"
+            } else {
+                "Voir le clavier en détail"
+            });
         Popup::menu(&response).show(|ui| self.original(ui));
     }
 }
@@ -180,6 +205,29 @@ impl Board {
             }
             return;
         };
+        // The illustration already includes neutral keycaps and legends.
+        // Share the editing texture and only tint a small strip on each key.
+        if self.model.art().local().is_none() {
+            if let Some(plate) = self.model.photo(p.ctx()) {
+                p.image(plate.id(), self.case, unit, Color32::WHITE);
+                let mut leds = Mesh::default();
+                leds.reserve_vertices(keys.len() * 4);
+                leds.reserve_triangles(keys.len() * 2);
+                for k in keys {
+                    let r = self
+                        .key(k)
+                        .shrink2(vec2(self.pitch * 0.085, self.pitch * 0.025));
+                    let strip = Rect::from_min_max(
+                        r.left_bottom() - vec2(0., self.pitch * 0.135),
+                        r.right_bottom(),
+                    );
+                    let [red, green, blue] = lights[k.index];
+                    leds.add_colored_rect(strip, Color32::from_rgb(red, green, blue));
+                }
+                p.add(Shape::mesh(leds));
+            }
+            return;
+        }
         let id = Id::new(("keybed", self.model as u8));
         let cached = p.ctx().data(|d| d.get_temp::<Textures>(id));
         let Some(textures) = cached.or_else(|| {
@@ -298,35 +346,33 @@ mod tests {
                     })
                     .count()
             };
-            assert_eq!(paint(start_lit), if start_lit { 2 } else { 1 });
+            let photos = model.art().local().is_some();
+            assert_eq!(paint(start_lit), if start_lit && photos { 2 } else { 1 });
             assert_eq!(paint(start_lit), 0);
-            assert_eq!(paint(!start_lit), if start_lit { 1 } else { 2 });
+            assert_eq!(
+                paint(!start_lit),
+                if !photos {
+                    0
+                } else if start_lit {
+                    1
+                } else {
+                    2
+                }
+            );
             assert_eq!(paint(start_lit), 0);
         }
     }
 
     #[test]
-    fn both_huntsman_sources_match_the_verified_french_images() {
-        use sha2::{Digest, Sha256};
-        assert_eq!(
-            super::super::Product::from_pid(0x2a6).unwrap().data().0,
-            Model::Huntsman.image()
-        );
-        for (src, size, hash) in [
-            (
-                Model::Huntsman.image(),
-                (2048, 1203),
-                "f703f359a77a3ed4d3b2ed5b4257d1cdfa3af8d6fc4e00274eabbdb444a2dc20",
-            ),
-            (
-                HUNTSMAN_PHOTO,
-                (1200, 904),
-                "1527b5a70e8d3e38ba481fd9ddc8bee0350221dc3a62f944be5eb6ab0323ed88",
-            ),
-        ] {
-            let img = ::image::load_from_memory(src).unwrap();
+    fn huntsman_detail_and_layout_keep_the_original_geometry() {
+        for (src, size) in [(Art::Huntsman, (2048, 1203)), (Art::Detail, (1200, 904))] {
+            let img = src.image();
             assert_eq!((img.width(), img.height()), size);
-            assert_eq!(format!("{:x}", Sha256::digest(src)), hash);
+            assert!(
+                img.into_rgba8()
+                    .pixels()
+                    .any(|pixel| pixel[3] == 255 && pixel[0] > 170)
+            );
         }
     }
 
@@ -359,7 +405,7 @@ mod tests {
             assert_eq!(uv, Rect::from_min_max(Pos2::ZERO, pos2(1., 1.)));
             assert!((r.aspect_ratio() - 1200. / 904.).abs() < 0.001);
             assert!(Rect::from_min_size(Pos2::ZERO, screen).contains_rect(r));
-            assert!(frame.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("AZERTY FR") && t.galley.text().contains("PhonAndroid"))));
+            assert!(frame.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text().contains("AZERTY FR") && t.galley.text().contains(if Model::Huntsman.detail_photo() {"PhonAndroid"} else {"Schéma"}))));
         }
     }
 
@@ -367,7 +413,7 @@ mod tests {
     fn photos_and_iso_targets_share_the_same_geometry() {
         let keys = keyboard(false);
         for model in [Model::Huntsman, Model::DeathStalker] {
-            let img = ::image::load_from_memory(model.image()).unwrap();
+            let img = model.art().image();
             let crop = model.calibration().0;
             assert!(img.width() as f32 >= crop.max.x && img.height() as f32 >= crop.max.y);
             for w in [380., 560., 902., 1180., 1480.] {

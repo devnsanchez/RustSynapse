@@ -125,6 +125,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         );
     }
     let live = reading.is_some();
+    let sleeping = !live && item.supported && item.pid == 0x007d && item.count == 1;
     let color = if live { SUCCESS } else { GOLD };
     if let Some(rgb) = reading.and_then(|r| r.rgb) {
         let col = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
@@ -136,20 +137,15 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
     }
     let connection = match (item.pid, live) {
         (0x007d | 0x0290, true) => "HyperSpeed  2,4 GHz",
-        (0x007d, false) if item.supported && item.count == 1 => "Récepteur connecté",
+        (_, false) if sleeping => "Récepteur connecté",
         (_, true) => "USB",
         (_, false) if !item.supported => "Détection seule",
         _ => "Indisponible",
     };
     p.circle_filled(r.min + vec2(21., 22.), 3.4, color);
-    p.text(
-        r.min + vec2(32., 22.),
-        Align2::LEFT_CENTER,
-        connection,
-        bold(13.),
-        MUTED,
-    );
-    if let Some(b) = reading.and_then(|r| r.battery) {
+    let mut label_end = r.right() - 15.;
+    let mut description = connection.to_owned();
+    if let Some(b) = reading.and_then(|r| r.battery).filter(|b| *b <= 100) {
         let br = Rect::from_min_size(r.right_top() + vec2(-39., 16.), vec2(20., 11.));
         p.rect_stroke(br, 2, Stroke::new(1_f32, MUTED), StrokeKind::Inside);
         p.rect_filled(
@@ -167,12 +163,30 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         } else {
             ""
         };
-        p.text(
+        description.push_str(&format!(" · {prefix}{b} %"));
+        let battery = p.text(
             br.left_center() - vec2(7., 0.),
             Align2::RIGHT_CENTER,
             format!("{prefix}{b} %"),
             bold(13.),
             TEXT,
+        );
+        label_end = battery.left() - 9.;
+    }
+    let label_width = label_end - r.left() - 32.;
+    let short = if label_width < 138. && matches!(item.pid, 0x007d | 0x0290) && live {
+        "2,4 GHz"
+    } else {
+        connection
+    };
+    if label_width > 30. {
+        tile_line(
+            &p,
+            r.min + vec2(32., 22.),
+            label_width,
+            short,
+            bold(13.),
+            MUTED,
         );
     }
     let base = r.left_bottom() + vec2(19., -56.);
@@ -191,7 +205,7 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         TEXT,
     );
     let detail = reading.map(status).unwrap_or_else(|| {
-        if item.supported && item.pid == 0x007d && item.count == 1 {
+        if sleeping {
             "Bouge la souris pour la réveiller".into()
         } else {
             format!("PID {:04X}   ·   Voir le diagnostic", item.pid)
@@ -213,7 +227,9 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         if hover { ACCENT } else { MUTED },
     );
     focus_ring(ui, &resp);
-    let action = if live {
+    let action = if sleeping {
+        "Ouvrir les réglages de la souris"
+    } else if live {
         "Configurer cet appareil"
     } else {
         "Afficher le diagnostic"
@@ -222,12 +238,53 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         WidgetInfo::labeled(
             WidgetType::Button,
             true,
-            format!("{action} · {title} · {detail}"),
+            format!("{action} · {title} · {description} · {detail}"),
         )
     });
     resp.on_hover_cursor(CursorIcon::PointingHand)
-        .on_hover_text(format!("{title}\n{detail}\n{action}"))
+        .on_hover_text(format!("{title}\n{description}\n{detail}\n{action}"))
         .clicked()
+}
+
+#[test]
+fn charging_header_never_overlaps_the_connection_label() {
+    let ctx = Context::default();
+    setup(&ctx);
+    let item = hardware::Detected {
+        pid: 0x007d,
+        name: "DeathAdder".into(),
+        count: 1,
+        supported: true,
+    };
+    let reading = Reading {
+        pid: item.pid,
+        charging: Some(true),
+        battery: Some(100),
+        ..Default::default()
+    };
+    for width in [180., 215., 255., 300., 425.] {
+        let frame = ctx.run_ui(RawInput::default(), |ui| {
+            tile(ui, &item, Some(&reading), width);
+        });
+        let mut labels: Vec<_> = frame
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                Shape::Text(t) if t.visual_bounding_rect().center().y < 48. => {
+                    Some(t.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .collect();
+        labels.sort_by(|a, b| a.left().total_cmp(&b.left()));
+        assert!(
+            labels
+                .windows(2)
+                .all(|pair| pair[0].right() < pair[1].left()),
+            "{width}: {labels:?}"
+        );
+        assert_eq!(labels.len(), if width < 200. { 1 } else { 2 });
+    }
 }
 
 impl Control {

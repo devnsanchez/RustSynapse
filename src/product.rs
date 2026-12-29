@@ -1,6 +1,7 @@
-//! Product images are embedded once and selected from the current USB inventory.
-//! No network, file paths or extra USB sessions are needed to draw a page.
+//! Product textures are cached per context and selected from the USB inventory.
+mod art;
 use crate::Control;
+use art::Art;
 use egui::*;
 use rustsynapse::{Device, hardware::model_name};
 pub(crate) mod keyboard;
@@ -31,29 +32,25 @@ impl Product {
             Self::Dock => None,
         }
     }
-    fn data(self) -> (&'static [u8], [f32; 4]) {
+    fn art(self) -> Art {
         match self {
-            Self::DeathAdder => (include_bytes!("../assets/deathadder.png"), MOUSE_UV),
-            Self::DeathStalker => (
-                include_bytes!("../assets/deathstalker.png"),
-                [0.01, 0.3, 0.99, 0.64],
-            ),
-            Self::Huntsman => (
-                include_bytes!("../assets/huntsman.png"),
-                [0., 172. / 1203., 1., 1.],
-            ),
-            Self::Dock => (
-                include_bytes!("../assets/dock.png"),
-                [0.46, 0.475, 0.95, 0.89],
-            ),
+            Self::DeathAdder => Art::Mouse,
+            Self::DeathStalker => Art::DeathStalker,
+            Self::Huntsman => Art::Huntsman,
+            Self::Dock => Art::Dock,
         }
     }
     fn uv(self) -> Rect {
-        let (_, v) = self.data();
+        let v = match self {
+            Self::DeathAdder => MOUSE_UV,
+            Self::DeathStalker => [0.01, 0.3, 0.99, 0.64],
+            Self::Huntsman => [0., 172. / 1203., 1., 1.],
+            Self::Dock => [0.46, 0.475, 0.95, 0.89],
+        };
         Rect::from_min_max(pos2(v[0], v[1]), pos2(v[2], v[3]))
     }
     fn texture(self, p: &Painter) -> Option<TextureHandle> {
-        texture(p, Id::new(("product", self as u8)), self.data().0)
+        texture(p, Id::new(("product", self as u8)), self.art())
     }
 }
 
@@ -99,8 +96,7 @@ pub(crate) fn photo(p: &Painter, area: Rect, pid: u16) -> Rect {
     rect
 }
 
-/// Only the green emitter on the actual logo or charging base changes colour.
-/// The unlit shell and its shadow are rendered from the manufacturer image.
+/// Only the green emitter on the mouse or charging base changes colour.
 #[derive(Clone)]
 struct LedPhoto {
     shell: TextureHandle,
@@ -108,9 +104,7 @@ struct LedPhoto {
 }
 impl LedPhoto {
     fn load(ctx: &Context, product: Product) -> Option<Self> {
-        let img = ::image::load_from_memory(product.data().0)
-            .ok()?
-            .into_rgba8();
+        let img = product.art().image().into_rgba8();
         let size = [img.width() as usize, img.height() as usize];
         let mut shell = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
         let mut emitter = ColorImage::filled(size, Color32::TRANSPARENT);
@@ -174,24 +168,24 @@ pub(crate) fn original(ui: &mut Ui, pid: u16) {
     photo(ui.painter(), area, pid);
 }
 
-fn decode_photo(bytes: &[u8]) -> Option<ColorImage> {
-    let img = ::image::load_from_memory(bytes).ok()?;
+fn decode_photo(art: Art) -> ColorImage {
+    let img = art.image();
     let size = [img.width() as usize, img.height() as usize];
     // Both Huntsman photos are RGB. Avoid expanding the full image to a
     // temporary RGBA buffer before creating egui's own pixels.
-    Some(if let Some(rgb) = img.as_rgb8() {
+    if let Some(rgb) = img.as_rgb8() {
         ColorImage::from_rgb(size, rgb.as_raw())
     } else {
         ColorImage::from_rgba_unmultiplied(size, img.into_rgba8().as_raw())
-    })
+    }
 }
 
-fn texture(p: &Painter, id: Id, bytes: &[u8]) -> Option<TextureHandle> {
+fn texture(p: &Painter, id: Id, art: Art) -> Option<TextureHandle> {
     let ctx = p.ctx();
     if let Some(texture) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
         return Some(texture);
     }
-    let image = decode_photo(bytes)?;
+    let image = decode_photo(art);
     let texture = ctx.load_texture("product/photo", image, TextureOptions::LINEAR);
     ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
     Some(texture)
@@ -205,11 +199,10 @@ fn product_photos_keep_their_exact_color_and_alpha() {
         Product::DeathAdder,
         Product::Dock,
     ] {
-        let bytes = product.data().0;
-        let before = ::image::load_from_memory(bytes).unwrap().to_rgba8();
+        let before = product.art().image().to_rgba8();
         let size = [before.width() as usize, before.height() as usize];
         assert!(
-            decode_photo(bytes).unwrap()
+            decode_photo(product.art())
                 == ColorImage::from_rgba_unmultiplied(size, before.as_raw())
         );
     }
@@ -222,7 +215,7 @@ fn crop_is_based_on_pixels_for_landscape_and_square_photos() {
     assert!((fit(area, vec2(1500., 1000.), uv).aspect_ratio() - 1.5).abs() < 0.001);
     for pid in [0x7c, 0x7d, 0x290, 0x292, 0x2a6, 0x7e] {
         let product = Product::from_pid(pid).unwrap();
-        let image = ::image::load_from_memory(product.data().0).unwrap();
+        let image = product.art().image();
         let uv = product.uv();
         let rect = fit(area, vec2(image.width() as f32, image.height() as f32), uv);
         assert!(area.expand(0.01).contains_rect(rect) && rect.is_positive());

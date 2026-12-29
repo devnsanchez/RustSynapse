@@ -17,7 +17,13 @@ impl Page {
     fn label(self) -> &'static str {
         match self {
             Self::Keyboard => "Clavier",
-            Self::Photo => "Photo réelle",
+            Self::Photo => {
+                if Model::Huntsman.detail_photo() {
+                    "Photo réelle"
+                } else {
+                    "Vue détaillée"
+                }
+            }
             Self::Studio => "Chroma Studio",
         }
     }
@@ -188,7 +194,7 @@ mod tests {
                     }
                 };
                 assert!(frame.shapes.iter().any(|s|matches!(&s.shape,Shape::Mesh(m) if m.texture_id!=TextureId::default() && m.calc_bounds().height()>150. && (m.calc_bounds().aspect_ratio()-ratio).abs()<0.01 && s.clip_rect.expand(1.).contains_rect(m.calc_bounds()) && screen.contains_rect(m.calc_bounds()))),"missing {} at {size:?}",page.label());
-                for label in ["Clavier", "Photo réelle", "Chroma Studio", "APERÇU"] {
+                for label in ["Clavier", Page::Photo.label(), "Chroma Studio", "APERÇU"] {
                     assert!(frame.shapes.iter().any(|s|matches!(&s.shape,Shape::Text(t) if t.galley.text()==label && screen.contains_rect(t.visual_bounding_rect()))),"missing {label} at {size:?}");
                 }
             }
