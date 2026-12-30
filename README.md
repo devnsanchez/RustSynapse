@@ -1,6 +1,8 @@
 # RustSynapse 1.0.0 pour Windows x64
 
-> Version candidate. Les essais sur périphériques réels et la diffusion de la 1.0 restent en attente. L’installateur proposé peut correspondre à une version antérieure. Vérifiez la signature de l’éditeur avant installation. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
+> **[Préversion 1.0.0 pour Windows x64](https://github.com/devnsanchez/RustSynapse/releases/tag/windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7)** · Installateur non signé, réservé aux essais sur un profil de test. RustApps conserve la version stable 0.10.9. En cas d’alerte, gardez les protections de Windows actives.
+>
+> Les [essais sur Windows Server 2025 x64](https://github.com/devnsanchez/RustSynapse/actions/runs/52739284486) ont validé l’installation neuve et la mise à niveau depuis la 0.10.9 avec données fictives. Les déconnexions et la restauration doivent encore être testées sur chaque modèle. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
 
 ## Nouveautés de la version candidate
 
