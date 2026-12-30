@@ -16,6 +16,143 @@ fn frame(t: &mut Harness, size: [usize; 2], tick: usize) -> FullOutput {
     )
 }
 
+fn sample_mouse() -> Harness {
+    let mut t = connected();
+    t.app.page = Page::Device(Device::Mouse);
+    t.app.section = devices::Section::Performance;
+    t.app.config.current_mut().devices[0].dpi = 800;
+    t.app.saved.current_mut().devices[0].dpi = 1600;
+    t.app.state.as_mut().unwrap().devices[0] = Ok(Some(Reading {
+        pid: 0x7d,
+        dpi: Some(1250),
+        dpi_y: Some(1400),
+        hz: Some(500),
+        brightness: Some(68),
+        battery: Some(83),
+        ..Default::default()
+    }));
+    t
+}
+
+#[test]
+fn dpi_readback_never_uses_another_device_or_masks_a_restore_error() {
+    let mut t = sample_mouse();
+    let original = t.app.config.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    t.app.worker.events = rx;
+    let xy = |app: &Control| {
+        let r = app.reading(Device::Mouse).unwrap();
+        (r.dpi, r.dpi_y)
+    };
+    tx.send(worker::Event::Dpi(0x7c, Ok((800, 800)))).unwrap();
+    t.app.events();
+    assert_eq!(xy(&t.app), (Some(1250), Some(1400)));
+    assert!(matches!(t.app.notice, Some(Err(_))));
+    tx.send(worker::Event::Dpi(0x7d, Err("Conflit DPI".into())))
+        .unwrap();
+    t.app.events();
+    assert_eq!(xy(&t.app), (None, None));
+    assert_eq!(t.app.notice, Some(Err("Conflit DPI".into())));
+    tx.send(worker::Event::Dpi(0x7d, Ok((800, 900)))).unwrap();
+    t.app.events();
+    assert_eq!(xy(&t.app), (Some(800), Some(900)));
+    assert_eq!(t.app.config, original);
+    assert!(t.jobs.try_recv().is_err());
+}
+
+#[test]
+fn dpi_comparison_uses_both_axes_and_never_promises_a_write() {
+    let mut t = sample_mouse();
+    for (x, y, hz, label) in [
+        (800, None, 1000, "Lecture USB incomplète"),
+        (800, Some(800), 1000, "Brouillon identique à la lecture USB"),
+        (800, Some(850), 1000, "DPI différents"),
+        (800, Some(800), 500, "Fréquence différente"),
+        (850, Some(850), 500, "DPI et fréquence différents"),
+    ] {
+        t.app.state.as_mut().unwrap().devices[0] = Ok(Some(Reading {
+            pid: 0x7d,
+            dpi: Some(x),
+            dpi_y: y,
+            hz: Some(hz),
+            ..Default::default()
+        }));
+        let out = frame(&mut t, [960, 635], 0);
+        assert!(out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
+            if t.galley.text() == label && s.clip_rect.expand(1.).contains_rect(t.visual_bounding_rect())
+        )), "{label}");
+    }
+    assert!(t.jobs.try_recv().is_err());
+}
+
+#[test]
+fn dpi_controls_remain_visible_at_windows_scales() {
+    for scale in [1., 1.25, 1.5, 1.75, 2.] {
+        let mut t = sample_mouse();
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(960., 635.));
+        let mut out = None;
+        for _ in 0..3 {
+            let mut input = RawInput {
+                screen_rect: Some(screen),
+                ..Default::default()
+            };
+            input
+                .viewports
+                .get_mut(&ViewportId::ROOT)
+                .unwrap()
+                .native_pixels_per_point = Some(scale);
+            out = Some(t.ctx.run_ui(input, |ui| t.app.ui(ui)));
+        }
+        let out = out.unwrap();
+        assert_eq!(out.pixels_per_point, scale);
+        for label in [
+            "DPI et fréquence différents",
+            "Actualiser",
+            "Enregistrer le profil",
+            "Appliquer à la souris",
+        ] {
+            assert!(
+                out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
+                    if t.galley.text() == label && screen.contains_rect(t.visual_bounding_rect())
+                        && s.clip_rect.expand(1.).contains_rect(t.visual_bounding_rect())
+                )),
+                "{scale}× {label}"
+            );
+        }
+        assert!(t.jobs.try_recv().is_err());
+    }
+}
+
+#[test]
+#[ignore = "Render synthetic devices to target/validation-v1 without native windows or HID"]
+fn render_mouse() {
+    let folder = std::path::Path::new("target/validation-v1");
+    std::fs::create_dir_all(folder).unwrap();
+    for [w, h] in [[960, 635], [1240, 800]] {
+        let mut t = sample_mouse();
+        let mut pixels = vec![0_u32; w * h];
+        let mut renderer = desktop::Painter::default();
+        for tick in 0..4 {
+            let out = frame(&mut t, [w, h], tick);
+            let scale = out.pixels_per_point;
+            renderer.paint(
+                &mut pixels,
+                [w, h],
+                u8::from(tick != 0),
+                t.ctx.tessellate(out.shapes, scale),
+                &out.textures_delta,
+                scale,
+            );
+        }
+        let picture = ::image::RgbImage::from_fn(w as u32, h as u32, |x, y| {
+            let [b, g, r, _] = pixels[y as usize * w + x as usize].to_le_bytes();
+            ::image::Rgb([r, g, b])
+        });
+        picture.save(folder.join(format!("dpi-{w}.png"))).unwrap();
+        assert!(t.jobs.try_recv().is_err());
+    }
+}
+
 #[test]
 fn hidden_studio_sleeps_but_still_protects_unsaved_edits() {
     let mut t = connected();
@@ -72,11 +209,16 @@ fn hidden_studio_sleeps_but_still_protects_unsaved_edits() {
 fn measure_frames() {
     for (name, page, effect) in [
         ("home", Page::Home, Movement::Still),
+        ("mouse", Page::Device(Device::Mouse), Movement::Still),
         ("profiles", Page::Profiles, Movement::Still),
         ("studio", Page::Studio, Movement::Rainbow),
         ("keyboard", Page::Device(Device::Keyboard), Movement::Still),
     ] {
-        let mut t = connected();
+        let mut t = if name == "mouse" {
+            sample_mouse()
+        } else {
+            connected()
+        };
         t.app.page = page;
         t.app.motion.effect = effect;
         let [w, h] = [1240, 800];

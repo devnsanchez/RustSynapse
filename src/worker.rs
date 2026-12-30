@@ -175,7 +175,7 @@ pub enum Event {
     Done(Result<String, String>),
     StreamEnded(Result<String, String>),
     IndicatorEnded(Result<String, String>),
-    Dpi((u16, u16)),
+    Dpi(u16, Result<(u16, u16), String>),
     MouseMap(Result<Box<hardware::onboard::mouse_map::Report>, String>),
     Onboard(crate::onboard::Reply),
     Analog(crate::analog::Reply),
@@ -305,29 +305,27 @@ impl Links {
 #[derive(Default)]
 struct Clutch(Option<(hardware::LiveDpi, Instant, u64)>);
 impl Clutch {
-    fn release(&mut self, send: &impl Fn(Event)) {
-        if let Some((mut held, _, _)) = self.0.take() {
-            let result = held.restore();
-            drop(held);
-            if let Err(e) = result {
-                send(Event::Done(Err(e)))
-            }
-            if let Ok(Some(r)) = hardware::read(Device::Mouse)
-                && let Some(xy) = r.dpi.zip(r.dpi_y)
-            {
-                send(Event::Dpi(xy))
-            }
-        }
+    fn release(&mut self, send: &impl Fn(Event)) -> bool {
+        let Some((held, _, _)) = self.0.take() else {
+            return true;
+        };
+        let pid = held.pid();
+        let result = held.finish();
+        let confirmed = result.is_ok();
+        send(Event::Dpi(pid, result));
+        confirmed
     }
     fn change(&mut self, change: hardware::DpiChange, hold: Option<u64>, send: &impl Fn(Event)) {
-        self.release(send);
+        if !self.release(send) {
+            return;
+        }
         if synapse_running() {
             send(Event::Done(Err("DPI suspendus. Synapse est actif.".into())));
             return;
         }
         match hardware::LiveDpi::begin(change) {
             Ok(guard) => {
-                send(Event::Dpi(guard.current()));
+                send(Event::Dpi(guard.pid(), Ok(guard.current())));
                 if let Some(ticket) = hold {
                     self.0 = Some((guard, Instant::now() + Duration::from_secs(10), ticket));
                 } else {
@@ -571,8 +569,12 @@ impl Worker {
                 }
                 let scan = match incoming {
                     Ok(Job::Check(cmd)) => {
-                        clutch.release(&send);
-                        send(Event::Checked(unchanged(&known).and_then(|_| cmd.run())));
+                        let check = if clutch.release(&send) {
+                            unchanged(&known).and_then(|_| cmd.run())
+                        } else {
+                            Err("Contrôle annulé. Actualise les DPI de la souris.".into())
+                        };
+                        send(Event::Checked(check));
                         true
                     }
                     Ok(Job::Power(cmd)) => {
@@ -631,9 +633,11 @@ impl Worker {
                         false
                     }
                     Ok(Job::OnboardTrial(task)) => {
-                        clutch.release(&send);
-                        let report =
-                            unchanged(&known).and_then(|_| task.run(|| send(Event::TrialReady)));
+                        let report = if clutch.release(&send) {
+                            unchanged(&known).and_then(|_| task.run(|| send(Event::TrialReady)))
+                        } else {
+                            Err("Essai annulé. Actualise les DPI de la souris.".into())
+                        };
                         send(Event::TrialEnd(report));
                         true
                     }
@@ -646,8 +650,8 @@ impl Worker {
                         false
                     }
                     Ok(Job::Onboard(request)) => {
-                        clutch.release(&send);
-                        send(Event::Onboard(request.run()));
+                        let restored = clutch.release(&send);
+                        send(Event::Onboard(request.run(restored)));
                         false
                     }
                     Ok(Job::Scan) => {
@@ -655,14 +659,16 @@ impl Worker {
                         true
                     }
                     Ok(Job::Apply(profile, scope, shown)) => {
-                        clutch.release(&send);
+                        let restored = clutch.release(&send);
                         requested = true;
-                        send(Event::Done(unchanged(&shown).and_then(|_| {
-                            if scope.sends_dock(&profile) {
-                                indicator.stop(&send, None)?;
-                            }
-                            write(&profile, scope)
-                        })));
+                        if restored {
+                            send(Event::Done(unchanged(&shown).and_then(|_| {
+                                if scope.sends_dock(&profile) {
+                                    indicator.stop(&send, None)?;
+                                }
+                                write(&profile, scope)
+                            })));
+                        }
                         true
                     }
                     Ok(Job::Auto(profiles, shown)) => {
@@ -674,8 +680,9 @@ impl Worker {
                         let mut changed = false;
                         if !links.profiles.is_empty() && Instant::now() >= next_sample {
                             next_sample = Instant::now() + Duration::from_secs(1);
-                            if let Some(i) = links.ready(foreground_exe().as_deref()) {
-                                clutch.release(&send);
+                            if let Some(i) = links.ready(foreground_exe().as_deref())
+                                && clutch.release(&send)
+                            {
                                 let profile = &links.profiles[i];
                                 send(Event::Automated(
                                     profile.name.clone(),

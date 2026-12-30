@@ -359,14 +359,20 @@ impl Control {
                     self.notice = Some(result);
                 }
                 Event::Done(result) => self.notice = Some(result),
-                Event::Dpi((x, y)) => {
+                Event::Dpi(pid, result) => {
                     if let Some(state) = &mut self.state
                         && let Ok(Some(mouse)) = &mut state.devices[Device::Mouse as usize]
+                        && mouse.pid == pid
                     {
-                        mouse.dpi = Some(x);
-                        mouse.dpi_y = Some(y);
+                        let observed = result.as_ref().ok();
+                        mouse.dpi = observed.map(|xy| xy.0);
+                        mouse.dpi_y = observed.map(|xy| xy.1);
+                        self.notice = Some(result.map(|(x, y)| format!("Sensibilité · {x} × {y} DPI")));
+                    } else {
+                        self.notice = Some(Err(result.err().unwrap_or_else(|| {
+                            "La souris a changé. Actualise les appareils pour vérifier les DPI.".into()
+                        })));
                     }
-                    self.notice = Some(Ok(format!("Sensibilité · {x} × {y} DPI")));
                 }
                 Event::Automated(name, result) => {
                     if !self.auto {

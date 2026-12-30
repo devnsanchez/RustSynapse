@@ -2211,7 +2211,7 @@ dependencies = [
 
 [[package]]
 name = "rustsynapse"
-version = "0.10.10"
+version = "1.0.0"
 dependencies = [
  "bytemuck",
  "dirs",

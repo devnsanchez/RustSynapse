@@ -32,11 +32,13 @@ fn shell_icon_includes_the_same_artwork_as_window_and_tray() {
             &icon.rgba[i..i + 4]
         };
         assert_eq!(pixel(0, 0)[3], 0);
-        assert_eq!(pixel(size / 2, size / 6), [68, 214, 44, 255]);
-        // The green left stem of the R sits inside a black hub.
-        if size >= 32 {
-            assert!(pixel(size * 45 / 100, size / 2)[1] > 150);
-            assert!(pixel(size * 38 / 100, size / 2)[1] < 30);
+        // All three terminals and the open centre must survive at tray sizes.
+        assert_eq!(pixel(size / 2, size * 30 / 64)[3], 0);
+        assert_eq!(pixel(size / 2, size / 6)[3], 0);
+        for (x, y) in [(12, 15), (52, 15), (32, 52)] {
+            let rgba = pixel(size * x / 64, size * y / 64);
+            assert_eq!(rgba[3], 255);
+            assert!(rgba[1] > 150 && rgba[0] < rgba[1] && rgba[2] < rgba[1]);
         }
     }
 }

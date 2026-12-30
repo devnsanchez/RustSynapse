@@ -1,8 +1,16 @@
-# RustSynapse 0.10.10 pour Windows x64
+# RustSynapse 1.0.0 pour Windows x64
 
-> Bêta ciblée en préparation. Les essais sur poste réel restent à valider. La version du code peut différer des installateurs publiés. Vérifiez la signature de l’éditeur avant installation. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
+> Version candidate. Les essais sur périphériques réels et la diffusion de la 1.0 restent en attente. L’installateur proposé peut correspondre à une version antérieure. Vérifiez la signature de l’éditeur avant installation. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
 
-Les nouvelles illustrations AZERTY permettent de régler les appareils hors ligne. La fiche de la souris adapte la ligne de connexion à la place disponible pendant la charge. [Mesures et contrôles des visuels](docs/visuels-0.10.9.md)
+## Nouveautés de la version candidate
+
+La nouvelle icône identifie RustSynapse dans la suite. Sous **Souris → Performances**, compare le brouillon, le profil local et la dernière lecture USB. **Actualiser** relit les appareils sans remplacer le brouillon. Une lecture incomplète empêche la création d’une sauvegarde de la souris. Une erreur de restauration des DPI temporaires interrompt l’envoi suivant au lieu de confirmer les réglages d’une autre souris.
+
+[Essais de la candidate et limites](docs/essais-1.0.0.md)
+
+## Prise en main
+
+Les illustrations AZERTY permettent de régler les appareils hors ligne. La fiche de la souris adapte la ligne de connexion à la place disponible pendant la charge. [Mesures et contrôles des visuels](docs/visuels-0.10.9.md)
 
 Version locale indépendante de Razer, développée à partir des [sources de RustSynapse 0.3.0](https://github.com/Drumkill/RustSynapse/tree/v0.3.0). Installe le [MSI Windows x64](https://github.com/devnsanchez/RustSynapse/releases/latest) et ouvre **RustSynapse** depuis Démarrer. Les fonctions clavier et souris ne demandent aucun compte ni pilote supplémentaire. La sortie Xbox facultative nécessite un bus ViGEm déjà opérationnel. RustSynapse ne l’installe pas et ne l’active pas.
 

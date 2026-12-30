@@ -97,6 +97,20 @@ impl LiveDpi {
     pub fn current(&self) -> (u16, u16) {
         self.target
     }
+    pub fn pid(&self) -> u16 {
+        self.endpoint.pid
+    }
+
+    /// Return the verified DPI on the handle that accepted the temporary change.
+    /// Do not rediscover a potentially different mouse to build a status message.
+    pub fn finish(mut self) -> Result<(u16, u16), String> {
+        if !self.pending {
+            // A hold on the existing value never acquired a write lease.
+            return connect(&self.endpoint).dpi();
+        }
+        self.restore()?;
+        Ok(self.old)
+    }
     pub fn keep(mut self) {
         self.pending = false;
     }

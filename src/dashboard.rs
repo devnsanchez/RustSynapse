@@ -312,9 +312,8 @@ impl Control {
             });
             return;
         };
-        let items = s.inventory.clone();
         let mut next = None;
-        match items {
+        match &s.inventory {
             Err(why) => {
                 ui.colored_label(RED, why);
             }
@@ -326,7 +325,8 @@ impl Control {
                     if btn(ui,"Voir le diagnostic",false).clicked(){next=Some(Page::Diagnostics);}
                 });
             }
-            Ok(mut items) => {
+            Ok(items) => {
+                let mut items: Vec<_> = items.iter().collect();
                 items.sort_by_key(|i| match target(i.pid) {
                     Some(Page::Device(Device::Keyboard)) => 0,
                     Some(Page::Device(Device::Mouse)) => 1,

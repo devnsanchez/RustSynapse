@@ -1,6 +1,6 @@
 use crate::{Control, Question, preview, theme::*, worker::Scope};
 use egui::*;
-use rustsynapse::{Device, Effect, Lighting, Settings};
+use rustsynapse::{Device, Effect, Lighting, Reading, Settings};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Section {
@@ -262,6 +262,22 @@ fn performance(dpi: Option<u16>, y: Option<u16>, hz: Option<u16>) -> String {
     }
 }
 
+// Never infer a successful write from a local edit or an incomplete USB response.
+fn comparison(draft: &Settings, read: Option<&Reading>) -> (&'static str, Color32) {
+    let Some(read) = read else {
+        return ("Souris indisponible", MUTED);
+    };
+    let (Some(x), Some(y), Some(hz)) = (read.dpi, read.dpi_y, read.hz) else {
+        return ("Lecture USB incomplète", GOLD);
+    };
+    match ((x, y) != (draft.dpi, draft.y()), hz != draft.hz) {
+        (true, true) => ("DPI et fréquence différents", GOLD),
+        (true, false) => ("DPI différents", GOLD),
+        (false, true) => ("Fréquence différente", GOLD),
+        (false, false) => ("Brouillon identique à la lecture USB", SUCCESS),
+    }
+}
+
 impl Control {
     fn mouse_performance(&mut self, ui: &mut Ui) {
         let d = Device::Mouse;
@@ -315,11 +331,13 @@ impl Control {
                 let local = self.saved.profiles.iter()
                     .find(|p| p.name.trim().eq_ignore_ascii_case(profile.name.trim()));
                 let values = |s: Settings| performance(Some(s.dpi), s.dpi_y, Some(s.hz));
-                let last = self.reading(d)
-                    .map(|r| performance(r.dpi, r.dpi_y, r.hz))
+                let observed = self.reading(d);
+                let last = observed
+                    .map(|r| performance(r.dpi.filter(|_| r.dpi_y.is_some()), r.dpi_y, r.hz))
                     .unwrap_or_else(|| "Indisponible".to_string());
+                let draft = profile.settings(d);
                 let rows = [
-                    ("Brouillon", values(profile.settings(d))),
+                    ("Brouillon", values(draft)),
                     ("Profil local", local.map(|p| values(p.settings(d))).unwrap_or_else(|| "Aucun profil de ce nom".into())),
                     ("Dernière lecture USB", last),
                 ];
@@ -334,6 +352,22 @@ impl Control {
                         });
                     });
                 }
+                let (message, color) = comparison(&draft, observed);
+                ui.add_space(if wide { 8. } else { 3. });
+                ui.horizontal(|ui| {
+                    let (mark, _) = ui.allocate_exact_size(vec2(2., 14.), Sense::hover());
+                    ui.painter().rect_filled(mark, 1, color);
+                    ui.label(title(message, 14.).color(color));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.add_enabled(!self.waiting, Link::new("Actualiser"))
+                            .on_hover_text("Relire les appareils sans modifier le brouillon")
+                            .clicked()
+                        {
+                            self.notice = None;
+                            self.waiting = self.send(crate::worker::Job::Scan);
+                        }
+                    });
+                });
             });
         });
     }
@@ -519,6 +553,7 @@ impl Control {
                 }
                 let active = self.section == section;
                 let (r, resp) = ui.allocate_exact_size(vec2(width, 40.), Sense::click());
+                resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, active, name));
                 selection(ui, &resp, active, true);
                 let color = if active || resp.hovered() {
                     TEXT
@@ -553,8 +588,9 @@ impl Control {
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if !matches!(self.section, Analog | Game | SnapTap)
-                    && let Some(reading) = self.reading(d).cloned()
+                    && self.reading(d).is_some()
                     && ui.link(hint("Reprendre les valeurs lues")).clicked()
+                    && let Some(reading) = self.reading(d).cloned()
                 {
                     let s = &mut self.config.current_mut().devices[d as usize];
                     if self.section == Advanced {
@@ -586,7 +622,7 @@ impl Control {
         let perf = self.section == Performance;
         let advanced = self.section == Advanced;
         let live = self.reading(d).map(|r| r.advanced);
-        let sensor = self.reading(d).and_then(|r| r.sensor.clone());
+        let sensor = self.reading(d).filter(|_| advanced).and_then(|r| r.sensor.clone());
         panel().show(ui, |ui| {
             ui.set_width(ui.available_width());
             let mut can_apply = true;
@@ -644,10 +680,19 @@ impl Control {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.add_enabled_ui(
-                        can_apply && !self.waiting && self.reading(d).is_some(),
+                        can_apply && !self.waiting && !self.synapse() && self.reading(d).is_some(),
                         |ui| {
                             let label = if perf { "Appliquer à la souris" } else { "Appliquer" };
-                            if btn(ui, label, true).clicked() {
+                            if btn(ui, label, true)
+                                .on_disabled_hover_text(if self.synapse() {
+                                    "Ferme Razer Synapse avant l’envoi."
+                                } else if self.waiting {
+                                    "Attends la fin de la lecture USB."
+                                } else {
+                                    "Vérifie les réglages et la connexion de l’appareil."
+                                })
+                                .clicked()
+                            {
                                 self.dialog = Some(Question::Write(if advanced {
                                     Scope::Advanced(d)
                                 } else if perf {

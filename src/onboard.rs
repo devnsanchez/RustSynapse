@@ -30,8 +30,16 @@ pub struct Reply(
 );
 
 impl Request {
-    pub fn run(self) -> Reply {
+    pub fn run(self, dpi_restored: bool) -> Reply {
         let is_write = !matches!(&self, Self::Read(..));
+        if !dpi_restored {
+            return Reply(
+                Err("Opération annulée. Actualise les DPI de la souris avant de reprendre.".into()),
+                false,
+                None,
+                false,
+            );
+        }
         let mut storage = None;
         let mut recover = false;
         let result = Config::path().and_then(|path| {
@@ -57,6 +65,18 @@ impl Request {
         });
         Reply(result, is_write, storage, recover)
     }
+}
+
+#[test]
+fn aborted_lease_cancels_onboard_access_before_the_device_is_opened() {
+    let response = Request::Read(Target {
+        device: Device::Mouse,
+        id: 4,
+        shifted: false,
+    })
+    .run(false);
+    assert!(matches!(response.0, Err(e) if e.contains("DPI")));
+    assert!(!response.1 && response.2.is_none() && !response.3);
 }
 
 #[derive(Default)]

@@ -62,7 +62,7 @@ fn backup_reading(config: &mut Config, r: &Reading) -> Result<String, String> {
             }
             if d == Device::Mouse
                 && (r.dpi != Some(captured.dpi)
-                    || r.dpi_y.or(r.dpi) != Some(captured.y())
+                    || r.dpi_y != Some(captured.y())
                     || r.hz != Some(captured.hz))
             {
                 return Err(
@@ -216,6 +216,10 @@ mod tests {
         let initial = config.clone();
         let r = reading(0x007c);
         for bad in [
+            Reading {
+                dpi_y: None,
+                ..r.clone()
+            },
             Reading {
                 hz: None,
                 ..r.clone()

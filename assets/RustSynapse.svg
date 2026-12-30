@@ -1,16 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
-  <title>RustSynapse</title>
-  <circle cx="128" cy="128" r="128" fill="#44d62c"/>
-  <!-- The three spokes are 120 degrees apart. Keep the letter upright. -->
-  <g id="symbol" transform="translate(128 128)">
-    <path d="M-65.18 -19.38 0 0 49.37 -46.76M0 0 15.81 66.14"
-          fill="none" stroke="#000" stroke-width="16.5"/>
-    <circle cx="-65.18" cy="-19.38" r="17.5"/>
-    <circle cx="49.37" cy="-46.76" r="17.5"/>
-    <circle cx="15.81" cy="66.14" r="17.5"/>
-    <circle r="40"/>
-    <!-- Same R as RustCord, optically centred on the hub. -->
-    <path fill="#44d62c" fill-rule="evenodd" transform="scale(.8) translate(-128 -122.5)"
-          d="M103 153V92H130C146 92 155 100 155 113Q155 126 143 131L158 153H138L125 134H120V153ZM120 106V121H129Q138 121 138 113.5Q138 106 129 106Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+<defs><linearGradient id="rustsynapse-0" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#44BE39"/><stop offset="1" stop-color="#1C903D"/></linearGradient><linearGradient id="rustsynapse-1" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#92E956"/><stop offset="1" stop-color="#44BE39"/></linearGradient><linearGradient id="rustsynapse-2" x1=".2" y1="0" x2=".7" y2="1"><stop stop-color="#92E956"/><stop offset="1" stop-color="#44BE39"/></linearGradient></defs>
+<path fill="url(#rustsynapse-0)" fill-rule="evenodd" d="M26 36H38V44A10 10 0 1 1 26 44Z"/>
+<path fill="url(#rustsynapse-1)" fill-rule="evenodd" d="M16 24A10 10 0 1 1 22 14L32 20 42 14A10 10 0 1 1 48 24L40 29Q32 20 24 29Z"/>
+<path fill="url(#rustsynapse-2)" fill-rule="evenodd" d="M19 30A13 13 0 1 1 45 30A13 13 0 1 1 19 30ZM27 30A5 5 0 1 0 37 30A5 5 0 1 0 27 30Z"/>
 </svg>
