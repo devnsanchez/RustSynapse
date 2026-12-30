@@ -1,4 +1,21 @@
-# RustSynapse 1.0.0 pour Windows x64
+# RustSynapse
+
+RustSynapse permet de **configurer une souris, un clavier ou un dock Razer compatible** sous Windows x64. Ajuste la sensibilité de la souris, réaffecte les touches et prépare tes effets lumineux. Tu peux conserver des réglages différents pour le jeu et le bureau.
+
+[Prise en main](#prise-en-main) · [Matériel compatible](#compatibilité-et-limites) · [Sauvegardes](#sauvegarde-et-restauration-par-appareil) · [Chroma Studio](#chroma-studio)
+
+![Écran Performances de la DeathAdder V2 Pro avec cinq paliers de sensibilité, la fréquence et les valeurs du profil](docs/apercus/performances.png)
+
+*Exemple avec une DeathAdder V2 Pro simulée. Le brouillon est à **800 DPI** et le profil local à **1 600 DPI**. La dernière lecture USB indique les valeurs relevées sur la souris.*
+
+Dans **Souris → Performances**, **Enregistrer le profil** garde les réglages sur le PC. **Appliquer à la souris** les envoie au périphérique. Vérifie le modèle détecté et sauvegarde les réglages d’origine avant tout envoi.
+
+<details>
+<summary>Voir la disposition en fenêtre étroite</summary>
+
+![Les réglages de la souris dans une fenêtre de 960 pixels de large](docs/apercus/performances-compact.png)
+
+</details>
 
 > **[Préversion 1.0.0 pour Windows x64](https://github.com/devnsanchez/RustSynapse/releases/tag/windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7)** · Installateur non signé, réservé aux essais sur un profil de test. RustApps conserve la version stable 0.10.9. En cas d’alerte, gardez les protections de Windows actives.
 >
