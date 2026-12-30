@@ -17,15 +17,15 @@ Dans **Souris → Performances**, **Enregistrer le profil** garde les réglages 
 
 </details>
 
-> **[Préversion 1.0.0 pour Windows x64](https://github.com/devnsanchez/RustSynapse/releases/tag/windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7)** · Installateur non signé, réservé aux essais sur un profil de test. RustApps conserve la version stable 0.10.9. En cas d’alerte, gardez les protections de Windows actives.
+> **[Version stable 1.0.0 pour Windows x64](https://github.com/devnsanchez/RustSynapse/releases/tag/windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7)** · Installateur non signé. Dans RustApps 1.2.15, choisis **Installer** ou **Mettre à jour**. Pour une installation manuelle, vérifie le SHA-256 indiqué sur la page de téléchargement. En cas d’alerte, arrête l’installation et garde les protections Windows actives.
 >
 > Les [essais sur Windows Server 2025 x64](https://github.com/devnsanchez/RustSynapse/actions/runs/52739284486) ont validé l’installation neuve et la mise à niveau depuis la 0.10.9 avec données fictives. Les déconnexions et la restauration doivent encore être testées sur chaque modèle. [Sécurité](SECURITY.md) · [Données personnelles](PRIVACY.md)
 
-## Nouveautés de la version candidate
+## Nouveautés de la version 1.0.0
 
 La nouvelle icône identifie RustSynapse dans la suite. Sous **Souris → Performances**, compare le brouillon, le profil local et la dernière lecture USB. **Actualiser** relit les appareils sans remplacer le brouillon. Une lecture incomplète empêche la création d’une sauvegarde de la souris. Une erreur de restauration des DPI temporaires interrompt l’envoi suivant au lieu de confirmer les réglages d’une autre souris.
 
-[Essais de la candidate et limites](docs/essais-1.0.0.md)
+[Essais de la version 1.0.0 et limites](docs/essais-1.0.0.md)
 
 ## Prise en main
 
@@ -50,7 +50,7 @@ Une présence Bluetooth reste visible séparément si un appareil USB possède l
 
 ## Mises à jour
 
-Au démarrage normal puis toutes les six heures, RustPilot vérifie en arrière-plan la dernière version stable publiée sur GitHub. Seule une version plus récente déclenche une notification. Tu peux alors installer la version Windows déjà compilée en un clic. L’aperçu AZERTY ne déclenche aucune vérification.
+Au démarrage normal puis toutes les six heures, RustPilot vérifie en arrière-plan la dernière version stable publiée sur GitHub. Seule une version plus récente déclenche une notification. Tu peux alors vérifier le paquet Windows et confirmer la mise à jour. L’aperçu AZERTY ne déclenche aucune vérification.
 
 Choisis **Profils → Mettre à jour** ou **Mises à jour → Mettre à jour** en bas de la fenêtre. RustSynapse utilise en priorité l’assistant installé avec RustApps. Une fois la mise à jour acceptée, il attend la fin des opérations et la sauvegarde des réglages avant de redémarrer. Ferme aussi l’aperçu AZERTY s’il est ouvert. Si l’assistant est absent, le même menu donne accès aux [versions sur GitHub](https://github.com/devnsanchez/RustSynapse/releases).
 
