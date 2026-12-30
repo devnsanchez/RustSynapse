@@ -19,7 +19,7 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or ![Environment]::Is64BitProcess -or
     $env:CI -cne 'true' -or $env:GITHUB_ACTIONS -cne 'true' -or
     $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or $env:RUNNER_OS -cne 'Windows' -or
-    $env:RUNNER_ARCH -cne 'X64' -or $env:ImageOS -ne 'win25' -or
+    $env:RUNNER_ARCH -cne 'X64' -or (Get-CimInstance Win32_OperatingSystem).ProductType -ne 3 -or
     [Environment]::OSVersion.Version.Build -ne 26100 -or
     $env:GITHUB_REPOSITORY -cnotmatch '^devnsanchez/RustSynapse$' -or
     $env:GITHUB_REF -cne 'refs/heads/main' -or $env:GITHUB_EVENT_NAME -cne 'workflow_dispatch' -or
