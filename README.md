@@ -1,5 +1,9 @@
 # <img src="assets/RustSynapse.svg" width="40" height="40" alt="" align="absmiddle"> RustSynapse
 
+<!-- rustapps-community -->
+[English](README.en.md) · [Site officiel](https://devnsanchez.github.io/RustApps/#RustSynapse) · [Discussions](https://github.com/devnsanchez/RustApps/discussions) · [Signaler un bug](https://github.com/devnsanchez/RustSynapse/issues/new?template=bug.md) · [Contribuer](CONTRIBUTING.md)
+<!-- /rustapps-community -->
+
 RustSynapse permet de **configurer une souris, un clavier ou un dock Razer compatible** sous Windows x64. Ajuste la sensibilité de la souris, réaffecte les touches et prépare tes effets lumineux. Tu peux conserver des réglages différents pour le jeu et le bureau.
 
 [Prise en main](#prise-en-main) · [Matériel compatible](#compatibilité-et-limites) · [Sauvegardes](#sauvegarde-et-restauration-par-appareil) · [Chroma Studio](#chroma-studio)
