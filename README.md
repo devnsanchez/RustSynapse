@@ -1,4 +1,4 @@
-# RustSynapse
+# <img src="assets/RustSynapse.svg" width="40" height="40" alt="" align="absmiddle"> RustSynapse
 
 RustSynapse permet de **configurer une souris, un clavier ou un dock Razer compatible** sous Windows x64. Ajuste la sensibilité de la souris, réaffecte les touches et prépare tes effets lumineux. Tu peux conserver des réglages différents pour le jeu et le bureau.
 
