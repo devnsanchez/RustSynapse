@@ -1,4 +1,6 @@
 //! Offline device illustrations. Local photographs are optional and never bundled.
+mod shell;
+
 use super::keyboard::{Board, Model};
 use crate::theme::{ACCENT, BG, FIELD, LINE, MUTED, TEXT};
 use ::image::{DynamicImage, RgbaImage};
@@ -87,11 +89,27 @@ impl Art {
         {
             return image;
         }
-        let (width, height) = match self {
-            Self::Huntsman => (2048, 1203),
-            Self::DeathStalker => (1600, 1600),
-            Self::Mouse | Self::Dock => (500, 500),
-            Self::Detail => (1200, 904),
+        let (width, height, model, case) = match self {
+            Self::Huntsman => (
+                2048,
+                1203,
+                Model::Huntsman,
+                Rect::from_min_max(pos2(0., 172.), pos2(2048., 812.)),
+            ),
+            Self::DeathStalker => (
+                1600,
+                1600,
+                Model::DeathStalker,
+                Rect::from_min_max(pos2(20., 492.), pos2(1584., 1016.)),
+            ),
+            Self::Mouse => return device_texture(shell::mouse),
+            Self::Dock => return device_texture(shell::dock),
+            Self::Detail => (
+                1200,
+                904,
+                Model::Huntsman,
+                Rect::from_min_size(pos2(24., 92.), vec2(1152., 360.)),
+            ),
         };
         let ctx = Context::default();
         let area = Rect::from_min_size(Pos2::ZERO, vec2(width as f32, height as f32));
@@ -102,37 +120,19 @@ impl Art {
             },
             |ui| {
                 let p = ui.painter().with_clip_rect(area);
-                match self {
-                    Self::Mouse => mouse(&p),
-                    Self::Dock => dock(&p),
-                    Self::Huntsman => keyboard(
-                        &p,
-                        Model::Huntsman,
-                        Rect::from_min_max(pos2(0., 172.), pos2(2048., 812.)),
-                    ),
-                    Self::DeathStalker => keyboard(
-                        &p,
-                        Model::DeathStalker,
-                        Rect::from_min_max(pos2(20., 492.), pos2(1584., 1016.)),
-                    ),
-                    Self::Detail => {
-                        keyboard(
-                            &p,
-                            Model::Huntsman,
-                            Rect::from_min_size(pos2(24., 92.), vec2(1152., 360.)),
+                keyboard(&p, model, case);
+                if self == Self::Detail {
+                    for (n, line) in ["AZERTY FR    /    ISO 105", "Huntsman V3 Pro"]
+                        .iter()
+                        .enumerate()
+                    {
+                        p.text(
+                            pos2(600., 746. + n as f32 * 46.),
+                            Align2::CENTER_CENTER,
+                            line,
+                            FontId::proportional(if n == 0 { 22. } else { 38. }),
+                            if n == 0 { ACCENT } else { TEXT },
                         );
-                        for (n, line) in ["AZERTY FR    /    ISO 105", "Huntsman V3 Pro"]
-                            .iter()
-                            .enumerate()
-                        {
-                            p.text(
-                                pos2(600., 746. + n as f32 * 46.),
-                                Align2::CENTER_CENTER,
-                                line,
-                                FontId::proportional(if n == 0 { 22. } else { 38. }),
-                                if n == 0 { ACCENT } else { TEXT },
-                            );
-                        }
                     }
                 }
             },
@@ -155,22 +155,58 @@ impl Art {
     }
 }
 
+fn device_texture(pixel: impl Fn(f32, f32) -> [u8; 4]) -> DynamicImage {
+    DynamicImage::ImageRgba8(RgbaImage::from_fn(500, 500, |x, y| {
+        ::image::Rgba(pixel(x as f32, y as f32))
+    }))
+}
+
 fn keyboard(p: &Painter, model: Model, area: Rect) {
     let board = Board::fit(model, area);
     let unit = board.pitch;
     let huntsman = model == Model::Huntsman;
-    p.rect(area, 16, BG, Stroke::new(3_f32, MUTED), StrokeKind::Inside);
+    let rim = Color32::from_rgb(89, 100, 114);
+    p.rect(area, 16, BG, Stroke::new(3_f32, rim), StrokeKind::Inside);
+    p.rect_stroke(
+        area.shrink(5.),
+        12,
+        Stroke::new(2_f32, LINE),
+        StrokeKind::Inside,
+    );
     let keys = crate::studio_ui::keyboard(false);
     for k in keys {
         let key = board.key(&k);
         let face = Rect::from_min_max(key.min, key.max - vec2(0., unit * 0.075));
-        p.rect_filled(key, 7, Color32::from_gray(6));
+        let movement = matches!(k.label, "Z" | "Q" | "S" | "D");
+        p.rect_filled(key.expand(2.), 9, Color32::from_gray(6));
+        p.rect_filled(
+            key,
+            7,
+            if movement {
+                ACCENT.gamma_multiply(0.58)
+            } else {
+                LINE
+            },
+        );
         p.rect(
             face,
             7,
-            if huntsman { FIELD } else { LINE },
-            Stroke::new(1.6_f32, MUTED),
+            if movement {
+                Color32::from_rgb(30, 50, 69)
+            } else if huntsman {
+                FIELD
+            } else {
+                LINE
+            },
+            Stroke::new(1.6_f32, if movement { ACCENT } else { rim }),
             StrokeKind::Inside,
+        );
+        p.line_segment(
+            [
+                face.left_top() + vec2(6., 1.),
+                face.right_top() + vec2(-6., 1.),
+            ],
+            Stroke::new(2_f32, if movement { ACCENT } else { MUTED }),
         );
         // Keep the French number row legible at editing scale.
         let label = match k.index {
@@ -179,25 +215,62 @@ fn keyboard(p: &Painter, model: Model, area: Rect) {
             ][k.index - 24],
             _ => k.label,
         };
+        // The texture is built with egui's bundled fonts. Some distributions
+        // lack the arrows, so draw them directly in key coordinates.
+        let center = face.center() - vec2(0., unit * 0.043);
+        if let Some(direction) = match label {
+            "↑" | "Pg↑" => Some(Vec2::UP),
+            "↓" | "Pg↓" => Some(Vec2::DOWN),
+            "←" => Some(Vec2::LEFT),
+            "→" => Some(Vec2::RIGHT),
+            "↖" => Some(vec2(-1., -1.).normalized()),
+            _ => None,
+        } {
+            let page = label.starts_with("Pg");
+            let origin = if page {
+                p.text(
+                    center - vec2(unit * 0.11, 0.),
+                    Align2::CENTER_CENTER,
+                    "Pg",
+                    FontId::proportional(unit * 0.31),
+                    TEXT,
+                );
+                center + vec2(unit * 0.21, 0.)
+            } else {
+                center
+            };
+            let length = unit * if page { 0.16 } else { 0.21 };
+            let tip = origin + direction * length;
+            let stroke = Stroke::new(unit * 0.044, TEXT);
+            p.line_segment([origin - direction * length, tip], stroke);
+            for side in [-1., 1.] {
+                let wing = direction.rot90() * side - direction;
+                p.line_segment([tip, tip + wing * length * 0.63], stroke);
+            }
+            continue;
+        }
         let font = (unit * 0.41).min(face.width() * 1.33 / label.chars().count() as f32);
         p.text(
-            face.center() - vec2(0., unit * 0.043),
+            center,
             Align2::CENTER_CENTER,
             label,
             FontId::proportional(font),
-            if matches!(k.label, "Z" | "Q" | "S" | "D") {
-                ACCENT
-            } else {
-                TEXT
-            },
+            if movement { ACCENT } else { TEXT },
         );
     }
     if huntsman {
         for i in 0..4 {
             let dial = board.media(i);
             let radius = dial.width() * 0.44;
-            p.circle(dial.center(), radius, LINE, Stroke::new(2_f32, MUTED));
+            p.circle(dial.center(), radius, FIELD, Stroke::new(2_f32, rim));
             if i == 3 {
+                for step in 0..36 {
+                    let tick = Vec2::angled(step as f32 * std::f32::consts::TAU / 36.) * radius;
+                    p.line_segment(
+                        [dial.center() + tick * 0.84, dial.center() + tick],
+                        Stroke::new(2_f32, rim),
+                    );
+                }
                 p.circle_stroke(dial.center(), radius * 0.75, Stroke::new(2_f32, ACCENT));
                 p.line_segment(
                     [
@@ -220,17 +293,12 @@ fn keyboard(p: &Painter, model: Model, area: Rect) {
             area.left_bottom() + vec2(0., unit * 0.24),
             vec2(area.width(), unit * 4.05),
         );
+        p.rect(wrist, 18, BG, Stroke::new(2_f32, rim), StrokeKind::Inside);
         p.rect(
-            wrist,
-            18,
-            FIELD,
-            Stroke::new(2_f32, MUTED),
-            StrokeKind::Inside,
-        );
-        p.rect_stroke(
-            wrist.shrink(unit * 0.19),
+            wrist.shrink(unit * 0.12),
             13,
-            Stroke::new(2_f32, LINE),
+            FIELD,
+            Stroke::new(3_f32, LINE),
             StrokeKind::Inside,
         );
         for i in [-1., 0., 1.] {
@@ -243,92 +311,6 @@ fn keyboard(p: &Painter, model: Model, area: Rect) {
                 Stroke::new(unit * 0.075, MUTED),
             );
         }
-    }
-}
-
-fn mouse(p: &Painter) {
-    let body = Rect::from_min_max(pos2(113., 10.), pos2(368., 490.));
-    p.rect(
-        body,
-        CornerRadius {
-            nw: 65,
-            ne: 91,
-            sw: 112,
-            se: 115,
-        },
-        BG,
-        Stroke::new(3_f32, MUTED),
-        StrokeKind::Inside,
-    );
-    p.rect_filled(body.shrink2(vec2(13., 8.)), 98, FIELD);
-    p.rect_filled(
-        Rect::from_min_max(pos2(142., 18.), pos2(337., 200.)),
-        54,
-        LINE,
-    );
-    p.line_segment([pos2(240., 14.), pos2(240., 212.)], Stroke::new(6_f32, BG));
-    p.rect_filled(
-        Rect::from_center_size(pos2(240., 98.), vec2(47., 108.)),
-        20,
-        BG,
-    );
-    p.rect_filled(
-        Rect::from_center_size(pos2(240., 98.), vec2(31., 84.)),
-        15,
-        MUTED,
-    );
-    for i in -3..=3 {
-        let y = 98. + i as f32 * 10.;
-        p.line_segment([pos2(229., y), pos2(251., y)], Stroke::new(5_f32, LINE));
-    }
-    for (x, y) in [(129., 177.), (132., 248.)] {
-        p.rect(
-            Rect::from_center_size(pos2(x, y), vec2(23., 59.)),
-            9,
-            LINE,
-            Stroke::new(2_f32, MUTED),
-            StrokeKind::Inside,
-        );
-    }
-    for y in [174., 199.] {
-        p.rect_filled(
-            Rect::from_center_size(pos2(240., y), vec2(27., 17.)),
-            5,
-            MUTED,
-        );
-    }
-    for x in [218., 240., 262.] {
-        p.line_segment(
-            [pos2(x - 8., 372.), pos2(x + 8., 337.)],
-            Stroke::new(7_f32, Color32::GREEN),
-        );
-    }
-}
-
-fn dock(p: &Painter) {
-    let base = Rect::from_min_max(pos2(236., 331.), pos2(470., 437.));
-    p.rect_filled(base, 28, Color32::GREEN);
-    p.rect(
-        base.translate(vec2(0., -13.)),
-        28,
-        BG,
-        Stroke::new(3_f32, MUTED),
-        StrokeKind::Inside,
-    );
-    p.rect_filled(
-        Rect::from_min_max(pos2(291., 273.), pos2(415., 385.)),
-        18,
-        LINE,
-    );
-    p.rect(
-        Rect::from_min_max(pos2(266., 245.), pos2(440., 322.)),
-        18,
-        FIELD,
-        Stroke::new(3_f32, MUTED),
-        StrokeKind::Inside,
-    );
-    for x in [333., 373.] {
-        p.circle_filled(pos2(x, 282.), 8., crate::theme::GOLD);
     }
 }
 

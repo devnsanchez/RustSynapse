@@ -126,31 +126,136 @@ fn dpi_controls_remain_visible_at_windows_scales() {
 #[test]
 #[ignore = "Render synthetic devices to target/validation-v1 without native windows or HID"]
 fn render_mouse() {
-    let folder = std::path::Path::new("target/validation-v1");
-    std::fs::create_dir_all(folder).unwrap();
     for [w, h] in [[960, 635], [1240, 800]] {
-        let mut t = sample_mouse();
-        let mut pixels = vec![0_u32; w * h];
-        let mut renderer = desktop::Painter::default();
-        for tick in 0..4 {
-            let out = frame(&mut t, [w, h], tick);
-            let scale = out.pixels_per_point;
-            renderer.paint(
-                &mut pixels,
-                [w, h],
-                u8::from(tick != 0),
-                t.ctx.tessellate(out.shapes, scale),
-                &out.textures_delta,
-                scale,
+        render_example(sample_mouse(), "validation-v1", "dpi", [w, h]);
+    }
+}
+
+fn sample_home() -> Harness {
+    let mut t = connected();
+    let state = t.app.state.as_mut().unwrap();
+    state.devices[0] = Ok(Some(Reading {
+        pid: 0x7d,
+        dpi: Some(1600),
+        dpi_y: Some(1600),
+        hz: Some(1000),
+        battery: Some(83),
+        brightness: Some(70),
+        effect: Some(rustsynapse::Effect::Static),
+        rgb: Some([69, 232, 103]),
+        ..Default::default()
+    }));
+    state.devices[1] = Ok(Some(Reading {
+        pid: 0x2a6,
+        brightness: Some(85),
+        effect: Some(rustsynapse::Effect::WaveRight),
+        ..Default::default()
+    }));
+    state.dock = Ok(Some(Reading {
+        pid: 0x7e,
+        brightness: Some(60),
+        effect: Some(rustsynapse::Effect::Breathing),
+        rgb: Some([60, 189, 255]),
+        ..Default::default()
+    }));
+    t
+}
+
+#[test]
+fn dashboard_keeps_devices_and_lighting_controls_in_view() {
+    for size in [[960, 635], [1070, 710], [1240, 800], [1600, 950]] {
+        let mut t = sample_home();
+        let original = t.app.config.clone();
+        let out = frame(&mut t, size, 0);
+        for label in [
+            "Huntsman V3 Pro",
+            "DeathAdder V2 Pro",
+            "Mouse Dock Chroma",
+            "Éclairage synchronisé",
+            "Appliquer la sélection",
+        ] {
+            assert!(
+                out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
+                    if t.galley.text() == label && !t.galley.elided
+                    && s.clip_rect.expand(1.).contains_rect(t.visual_bounding_rect())
+                )),
+                "{size:?} {label}"
             );
         }
-        let picture = ::image::RgbImage::from_fn(w as u32, h as u32, |x, y| {
-            let [b, g, r, _] = pixels[y as usize * w + x as usize].to_le_bytes();
-            ::image::Rgb([r, g, b])
-        });
-        picture.save(folder.join(format!("dpi-{w}.png"))).unwrap();
+        assert_eq!(t.app.config, original);
         assert!(t.jobs.try_recv().is_err());
     }
+}
+
+#[test]
+fn lighting_actions_fit_the_smallest_window() {
+    let mut t = sample_home();
+    for device in Device::ALL {
+        t.app.page = Page::Device(device);
+        let out = frame(&mut t, [960, 635], 0);
+        for label in ["Appliquer", "Copier sur clavier et souris"] {
+            assert!(out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
+                if t.galley.text() == label && s.clip_rect.expand(1.).contains_rect(t.visual_bounding_rect())
+            )), "{device:?} {label}");
+        }
+    }
+    assert!(t.jobs.try_recv().is_err());
+}
+
+#[test]
+#[ignore = "Render interface examples in memory with synthetic readings only"]
+fn render_interface() {
+    for size in [[960, 635], [1240, 800]] {
+        for (page, name) in [
+            (Page::Home, "accueil"),
+            (Page::Device(Device::Keyboard), "clavier"),
+            (Page::Studio, "studio"),
+            (Page::Profiles, "profils"),
+            (Page::Macros, "macros"),
+            (Page::Assignments, "affectations"),
+            (Page::Dock, "dock"),
+            (Page::Device(Device::Mouse), "souris"),
+        ] {
+            let mut t = sample_home();
+            t.app.page = page;
+            render_example(t, "qualif-interface", name, size);
+        }
+        let mut t = connected();
+        let s = t.app.state.as_mut().unwrap();
+        s.inventory = Ok(vec![]);
+        s.devices = [Ok(None), Ok(None)];
+        s.dock = Ok(None);
+        render_example(t, "qualif-interface", "sans-appareil", size);
+    }
+}
+
+fn render_example(mut t: Harness, dir: &str, name: &str, [w, h]: [usize; 2]) {
+    let folder = std::path::Path::new("target").join(dir);
+    std::fs::create_dir_all(&folder).unwrap();
+    let before = t.app.config.clone();
+    let mut pixels = vec![0_u32; w * h];
+    let mut renderer = desktop::Painter::default();
+    for tick in 0..4 {
+        let out = frame(&mut t, [w, h], tick);
+        let scale = out.pixels_per_point;
+        renderer.paint(
+            &mut pixels,
+            [w, h],
+            u8::from(tick != 0),
+            t.ctx.tessellate(out.shapes, scale),
+            &out.textures_delta,
+            scale,
+        );
+    }
+    let picture = ::image::RgbImage::from_fn(w as u32, h as u32, |x, y| {
+        let [b, g, r, _] = pixels[y as usize * w + x as usize].to_le_bytes();
+        ::image::Rgb([r, g, b])
+    });
+    picture
+        .save(folder.join(format!("{name}-{w}.png")))
+        .unwrap();
+    assert_eq!(t.app.config, before);
+    assert!(t.jobs.try_recv().is_err());
 }
 
 #[test]

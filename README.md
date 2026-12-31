@@ -8,6 +8,14 @@ RustSynapse permet de **configurer une souris, un clavier ou un dock Razer compa
 
 [Prise en main](#prise-en-main) · [Matériel compatible](#compatibilité-et-limites) · [Sauvegardes](#sauvegarde-et-restauration-par-appareil) · [Chroma Studio](#chroma-studio)
 
+![Accueil de RustSynapse avec un clavier, une souris et une station de charge simulés](docs/apercus/accueil.png)
+
+L’accueil affiche la connexion, la charge et les réglages lus sur tes appareils. Sélectionne un appareil pour le régler individuellement. Dans **Éclairage synchronisé**, coche ceux qui doivent partager un effet et une couleur. Tu peux aussi préparer un profil sans appareil connecté.
+
+[Découvrir l’interface 1.1.0 et Chroma Studio](docs/interface-1.1.0.md)
+
+## Comparer les réglages de la souris
+
 ![Écran Performances de la DeathAdder V2 Pro avec cinq paliers de sensibilité, la fréquence et les valeurs du profil](docs/apercus/performances.png)
 
 *Exemple avec une DeathAdder V2 Pro simulée. Le brouillon est à **800 DPI** et le profil local à **1 600 DPI**. La dernière lecture USB indique les valeurs relevées sur la souris.*

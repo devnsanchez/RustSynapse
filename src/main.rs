@@ -367,10 +367,12 @@ impl Control {
                         let observed = result.as_ref().ok();
                         mouse.dpi = observed.map(|xy| xy.0);
                         mouse.dpi_y = observed.map(|xy| xy.1);
-                        self.notice = Some(result.map(|(x, y)| format!("Sensibilité · {x} × {y} DPI")));
+                        self.notice =
+                            Some(result.map(|(x, y)| format!("Sensibilité · {x} × {y} DPI")));
                     } else {
                         self.notice = Some(Err(result.err().unwrap_or_else(|| {
-                            "La souris a changé. Actualise les appareils pour vérifier les DPI.".into()
+                            "La souris a changé. Actualise les appareils pour vérifier les DPI."
+                                .into()
                         })));
                     }
                 }

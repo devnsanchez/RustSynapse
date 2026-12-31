@@ -118,7 +118,7 @@ impl Editor {
 
     pub(super) fn layer_menu(&mut self, ui: &mut Ui, scene: &mut Scene) -> bool {
         let button = ui
-            .add(Button::new(format!("Calque · {}  ▾", NAMES[self.layer])).frame(false))
+            .button(format!("Calque · {}", NAMES[self.layer]))
             .on_hover_text("Calque actif, visibilité, opacité et ordre");
         Popup::menu(&button)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)

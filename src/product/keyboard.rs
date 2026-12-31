@@ -59,12 +59,28 @@ impl Model {
         )
     }
 
-    fn photo(self, ctx: &Context) -> Option<TextureHandle> {
-        let id = Id::new(("keybed/photo", self as u8));
+    fn photo(self, ctx: &Context, width: f32) -> Option<TextureHandle> {
+        // The software renderer samples one texel. Filter small illustrations
+        // once per size tier instead of losing thin legends or caching every resize.
+        let pixels = width * ctx.pixels_per_point();
+        let tier = if self.art().local().is_some() || pixels > 1280. {
+            0
+        } else if pixels > 640. {
+            1024
+        } else {
+            512
+        };
+        let id = Id::new(("keybed/photo", self as u8, tier));
         if let Some(texture) = ctx.data(|d| d.get_temp::<TextureHandle>(id)) {
             return Some(texture);
         }
         let img = self.cropped()?;
+        let img = if tier == 0 {
+            img
+        } else {
+            let height = (tier as f32 / self.aspect()).round() as u32;
+            ::image::imageops::thumbnail(&img, tier, height)
+        };
         let size = [img.width() as usize, img.height() as usize];
         let photo = ColorImage::from_rgba_unmultiplied(size, img.as_raw());
         let texture = ctx.load_texture("keyboard/photo", photo, TextureOptions::LINEAR);
@@ -200,7 +216,7 @@ impl Board {
         // The unlit editors only need the photo. The Studio only needs the
         // two LED layers. Keep each mode lazy even on the first visit.
         let Some(lights) = lights else {
-            if let Some(photo) = self.model.photo(p.ctx()) {
+            if let Some(photo) = self.model.photo(p.ctx(), self.case.width()) {
                 p.image(photo.id(), self.case, unit, Color32::WHITE);
             }
             return;
@@ -208,7 +224,7 @@ impl Board {
         // The illustration already includes neutral keycaps and legends.
         // Share the editing texture and only tint a small strip on each key.
         if self.model.art().local().is_none() {
-            if let Some(plate) = self.model.photo(p.ctx()) {
+            if let Some(plate) = self.model.photo(p.ctx(), self.case.width()) {
                 p.image(plate.id(), self.case, unit, Color32::WHITE);
                 let mut leds = Mesh::default();
                 leds.reserve_vertices(keys.len() * 4);

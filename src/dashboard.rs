@@ -1,6 +1,6 @@
 //! Device overview and a common lighting preset, isolated from DPI and profile links.
-use crate::product::photo;
 use crate::{Control, Page, Question, devices, profiles::Profile, theme::*, worker::Scope};
+use crate::{preview, product};
 use egui::*;
 use rustsynapse::{Device, Effect, Lighting, Reading, hardware};
 
@@ -102,20 +102,54 @@ fn tile_line(p: &Painter, at: Pos2, width: f32, text: &str, font: FontId, color:
     p.galley(at - vec2(0., line.size().y / 2.), line, color);
 }
 
+fn observed_light(r: &Reading) -> Option<Lighting> {
+    let effect = r.effect?;
+    Some(Lighting {
+        effect,
+        rgb: if effect.uses_color() { r.rgb? } else { [0; 3] },
+        brightness: if effect == Effect::Off {
+            0
+        } else {
+            r.brightness?
+        },
+    })
+}
+
 fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width: f32) -> bool {
-    let (r, resp) = ui.allocate_exact_size(vec2(width, 272.), Sense::click());
-    let hover = resp.hovered() || resp.has_focus();
+    let height = (ui.ctx().content_rect().height() - 504.).clamp(234., 340.);
+    let (r, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    let heat = if resp.has_focus() {
+        1.
+    } else {
+        hover_amount(&resp)
+    };
     let p = ui.painter().with_clip_rect(r);
+    let light = reading.and_then(observed_light);
+    let tint = light
+        .map(|l| preview::led(l).lerp_to_gamma(ACCENT, 0.26))
+        .unwrap_or(ACCENT);
     p.rect(
         r,
-        7,
-        PANEL,
-        Stroke::new(1_f32, if hover { ACCENT } else { LINE }),
+        15,
+        PANEL.lerp_to_gamma(FIELD, 0.35 * heat),
+        Stroke::new(1_f32, LINE.lerp_to_gamma(ACCENT, heat)),
         StrokeKind::Inside,
     );
-    let visual = Rect::from_min_max(r.min + vec2(16., 38.), r.right_bottom() - vec2(16., 89.));
-    p.rect_filled(visual, 6, if hover { LINE } else { FIELD });
-    if !photo(&p, visual, item.pid).is_positive() {
+    let visual = Rect::from_min_max(r.min + vec2(1., 32.), r.max - vec2(1., 70.));
+    stage(&p, visual, tint, heat);
+    let inset_y = if item.pid == 0x7e {
+        visual.height() * 0.145
+    } else {
+        8.
+    };
+    let product = visual
+        .shrink2(vec2(19., inset_y))
+        .translate(vec2(0., -3. * heat));
+    let image = match light {
+        Some(light) => preview::draw_product(&p, product, item.pid, light),
+        None => product::photo(&p, product, item.pid),
+    };
+    if !image.is_positive() {
         p.text(
             visual.center(),
             Align2::CENTER_CENTER,
@@ -127,14 +161,6 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
     let live = reading.is_some();
     let sleeping = !live && item.supported && item.pid == 0x007d && item.count == 1;
     let color = if live { SUCCESS } else { GOLD };
-    if let Some(rgb) = reading.and_then(|r| r.rgb) {
-        let col = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
-        let pos = r.left_bottom() + vec2(20., -3.);
-        p.line_segment(
-            [pos, pos + vec2(width - 40., 0.)],
-            Stroke::new(2_f32, col.gamma_multiply(0.82)),
-        );
-    }
     let connection = match (item.pid, live) {
         (0x007d | 0x0290, true) => "HyperSpeed  2,4 GHz",
         (_, false) if sleeping => "Récepteur connecté",
@@ -142,7 +168,9 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         (_, false) if !item.supported => "Détection seule",
         _ => "Indisponible",
     };
-    p.circle_filled(r.min + vec2(21., 22.), 3.4, color);
+    let dot = r.min + vec2(21., 22.);
+    p.circle_filled(dot, 7., color.gamma_multiply(0.12));
+    p.circle_filled(dot, 3.4, color);
     let mut label_end = r.right() - 15.;
     let mut description = connection.to_owned();
     if let Some(b) = reading.and_then(|r| r.battery).filter(|b| *b <= 100) {
@@ -199,9 +227,9 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
     tile_line(
         &p,
         base,
-        width - 58.,
+        width - 72.,
         &title,
-        bold(if width < 330. { 18. } else { 20. }),
+        display(if width < 330. { 17. } else { 20. }),
         TEXT,
     );
     let detail = reading.map(status).unwrap_or_else(|| {
@@ -219,12 +247,14 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
         FontId::proportional(if width < 330. { 12.5 } else { 14. }),
         MUTED,
     );
+    let arrow = r.right_bottom() - vec2(33., 55.);
+    p.circle_filled(arrow, 15., FIELD.lerp_to_gamma(ACCENT, heat));
     p.text(
-        r.right_bottom() - vec2(24., 56.),
+        arrow,
         Align2::CENTER_CENTER,
         "\u{E76C}",
-        glyph(15.),
-        if hover { ACCENT } else { MUTED },
+        glyph(12.),
+        ACCENT.lerp_to_gamma(ON_ACCENT, heat),
     );
     focus_ring(ui, &resp);
     let action = if sleeping {
@@ -244,6 +274,33 @@ fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width
     resp.on_hover_cursor(CursorIcon::PointingHand)
         .on_hover_text(format!("{title}\n{description}\n{detail}\n{action}"))
         .clicked()
+}
+
+#[test]
+fn dashboard_lighting_requires_a_complete_reading() {
+    let mut reading = Reading {
+        brightness: Some(50),
+        ..Default::default()
+    };
+    assert_eq!(observed_light(&reading), None);
+    reading.effect = Some(Effect::Static);
+    assert_eq!(observed_light(&reading), None);
+    reading.rgb = Some([70, 180, 240]);
+    assert_eq!(
+        observed_light(&reading),
+        Some(Lighting {
+            effect: Effect::Static,
+            brightness: 50,
+            rgb: [70, 180, 240],
+        })
+    );
+    reading.brightness = None;
+    assert_eq!(observed_light(&reading), None);
+    reading.effect = Some(Effect::Off);
+    assert_eq!(
+        preview::led(observed_light(&reading).unwrap()),
+        Color32::BLACK
+    );
 }
 
 #[test]
@@ -318,11 +375,30 @@ impl Control {
                 ui.colored_label(RED, why);
             }
             Ok(items) if items.is_empty() => {
-                panel().show(ui,|ui|{
+                panel().inner_margin(28).show(ui, |ui| {
                     ui.set_width(ui.available_width());
-                    ui.label(title("Aucun appareil Razer détecté",19.));
-                    ui.label(hint("Branche un appareil ou son récepteur USB. Tu peux déjà préparer tes profils, affectations et macros."));
-                    if btn(ui,"Voir le diagnostic",false).clicked(){next=Some(Page::Diagnostics);}
+                    ui.horizontal_top(|ui| {
+                        let width = ui.available_width();
+                        ui.vertical(|ui| {
+                            ui.set_width(width * 0.53);
+                            ui.add_space(8.);
+                            ui.label(cap("CONNEXION USB").color(ACCENT));
+                            ui.label(title("Aucun appareil Razer détecté", 24.));
+                            ui.label(hint("Branche un appareil ou son récepteur USB. Tu peux déjà préparer tes profils, affectations et macros."));
+                            ui.add_space(10.);
+                            ui.horizontal(|ui| {
+                                if btn(ui, "Préparer un profil", true).clicked() {
+                                    next = Some(Page::Profiles);
+                                }
+                                if btn(ui, "Voir le diagnostic", false).clicked() {
+                                    next = Some(Page::Diagnostics);
+                                }
+                            });
+                        });
+                        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 170.), Sense::hover());
+                        stage(ui.painter(), r, SUCCESS, 0.8);
+                        logo(ui.painter(), Rect::from_center_size(r.center(), Vec2::splat(88.)));
+                    });
                 });
             }
             Ok(items) => {
@@ -334,12 +410,28 @@ impl Control {
                     _ => 3,
                 });
                 let w = ui.available_width();
-                ui.spacing_mut().item_spacing.x = 14.;
+                ui.spacing_mut().item_spacing = vec2(14., 12.);
                 let cols = items.len().min(3);
-                let width = ((w - 14. * (cols - 1) as f32) / cols as f32).floor();
+                let room = w - 14. * (cols - 1) as f32;
+                let width = (room / cols as f32).floor();
                 for row in items.chunks(cols) {
+                    // Give a full-size keyboard more space than the two upright products.
+                    let keyboard_first = cols > 1
+                        && matches!(target(row[0].pid), Some(Page::Device(Device::Keyboard)));
+                    let narrow = if keyboard_first {
+                        (room * if cols == 3 { 0.29 } else { 0.38 })
+                            .max(270.)
+                            .floor()
+                    } else {
+                        width
+                    };
                     ui.horizontal(|ui| {
-                        for item in row {
+                        for (i, item) in row.iter().enumerate() {
+                            let width = if i == 0 {
+                                room - narrow * (cols - 1) as f32
+                            } else {
+                                narrow
+                            };
                             let reading = self.detected_reading(item);
                             if tile(ui, item, reading, width) {
                                 next = if reading.is_some()
@@ -371,11 +463,11 @@ impl Control {
             self.power_controls(ui, [false; 3]);
         }
         ui.add_space(9.);
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 76.), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 68.), Sense::click());
         let p = ui.painter();
         let hover = resp.hovered() || resp.has_focus();
         let accent = if hover { ACCENT } else { TEXT };
-        p.rect_filled(r, 9, if hover { FIELD } else { RAIL });
+        p.rect_filled(r, 13, if hover { FIELD } else { PANEL });
         p.circle_filled(r.left_center() + vec2(36., 0.), 18., SELECTED);
         p.text(
             r.left_center() + vec2(36., 0.),
@@ -442,7 +534,7 @@ impl Control {
                     }
                 });
             });
-            ui.add_space(5.);
+            ui.separator();
             let mask = std::array::from_fn(|i| available[i] && self.sync.selected[i]);
             let can_send = !self.waiting && !self.synapse() && mask.contains(&true);
             let l = &mut self.sync.lighting;
@@ -450,6 +542,7 @@ impl Control {
                 ui.label(cap("EFFET"));
                 devices::effects(ui, l, Device::Mouse, true);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    style_slider(ui);
                     ui.spacing_mut().slider_width = (ui.available_width() - 185.).clamp(115., 355.);
                     ui.add_enabled(
                         l.effect != Effect::Off,

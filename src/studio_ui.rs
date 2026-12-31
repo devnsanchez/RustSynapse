@@ -281,14 +281,15 @@ impl Default for Editor {
 
 fn chip(ui: &mut Ui, label: &str, active: bool) -> Response {
     let fg = if active { ACCENT } else { TEXT };
-    ui.add(
+    let response = ui.add(
         Button::new(RichText::new(label).color(fg).font(bold(13.)))
             .min_size(vec2(0., 29.))
-            .corner_radius(4)
+            .corner_radius(7)
             .fill(if active { SELECTED } else { FIELD })
             .stroke(Stroke::new(1_f32, if active { ACCENT } else { LINE })),
-    )
-    .on_hover_cursor(CursorIcon::PointingHand)
+    );
+    crate::theme::button_finish(ui, &response, false);
+    response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
 fn color([r, g, b]: Rgb) -> Color32 {
@@ -1324,9 +1325,9 @@ mod tests {
         let frame = painted.frame().unwrap();
         assert_eq!(frame[5 * COLS + 15], [21, 64, 255]);
         assert_eq!(frame[5 * COLS + 17], [206, 253, 71]);
-        canvas.click("Calque · Accents  ▾");
+        canvas.click("Calque · Accents");
         canvas.click("Visible");
-        canvas.click("Calque · Accents  ▾");
+        canvas.click("Calque · Accents");
         assert!(!canvas.scene.layers[1].visible);
         canvas.click("Sélection");
         canvas.click("Pinceau");

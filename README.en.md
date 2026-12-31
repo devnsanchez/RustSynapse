@@ -4,6 +4,10 @@
 
 RustSynapse manages supported Razer peripherals on Windows x64. Compare local settings with device readings, edit a profile and review per-device backups. This is an independent project.
 
+![RustSynapse home view with a simulated keyboard, mouse and charging dock](docs/apercus/accueil.png)
+
+Select a device on **Accueil** to edit it individually, or choose multiple devices under **Éclairage synchronisé** to apply a shared lighting effect. You can also prepare a profile while your devices are disconnected.
+
 > **Windows x64** · [Release notes and installers](https://github.com/devnsanchez/RustSynapse/releases/latest)
 >
 > The installer described in the French guide is unsigned. Check the release notes and SHA-256 checksum before running it. A matching checksum alone does not establish publisher identity. If Windows warns you, stop and keep protection enabled.

@@ -4,6 +4,7 @@ use rustsynapse::Device;
 
 fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: bool) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(width, 40.), Sense::click());
+    resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, name));
     let p = ui.painter();
     selection(ui, &resp, selected, true);
     let color = if selected || resp.hovered() {
@@ -11,18 +12,14 @@ fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: 
     } else {
         MUTED
     };
-    let font = if selected {
-        bold(14.)
-    } else {
-        FontId::proportional(14.)
-    };
+    let font = bold(14.);
     let text = p.layout_no_wrap(name.into(), font, color);
     let offset = (width - text.size().x - 25.) / 2.;
     p.text(
         r.left_center() + vec2(offset, 0.),
         Align2::LEFT_CENTER,
         icon,
-        glyph(16.),
+        glyph(17.),
         if selected { ACCENT } else { color },
     );
     p.galley(
@@ -38,6 +35,7 @@ fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: 
 
 fn utility(ui: &mut Ui, icon: &str, tip: &str, selected: bool) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(37., 36.), Sense::click());
+    resp.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, tip));
     selection(ui, &resp, selected, true);
     ui.painter().text(
         r.center(),
@@ -63,9 +61,18 @@ impl Control {
             .show_inside(root, |ui| {
                 ui.horizontal_centered(|ui| {
                     let wide = ui.available_width() > 1020.;
+                    let spacing = ((ui.available_width() - 647.) / 2.).clamp(174., 326.);
                     let (r, brand) = ui.allocate_exact_size(
-                        vec2(if wide { 206. } else { 166. }, 60.),
+                        vec2(if wide { spacing } else { 166. }, 60.),
                         Sense::click(),
+                    );
+                    brand.widget_info(|| {
+                        WidgetInfo::labeled(WidgetType::Button, true, "RustSynapse · Accueil")
+                    });
+                    halo(
+                        ui.painter(),
+                        Rect::from_center_size(r.left_center() + vec2(19., 0.), Vec2::splat(56.)),
+                        SUCCESS.gamma_multiply(0.13),
                     );
                     logo(
                         ui.painter(),
@@ -75,7 +82,7 @@ impl Control {
                         r.left_center() + vec2(46., -1.),
                         Align2::LEFT_CENTER,
                         "RustSynapse",
-                        bold(if wide { 21. } else { 18. }),
+                        display(if wide { 21. } else { 18. }),
                         TEXT,
                     );
                     focus_ring(ui, &brand);
@@ -185,16 +192,27 @@ impl Control {
                 if self.page == Page::Lab && utility(ui, "\u{E72B}", "Revenir", false) {
                     self.page = self.lab.back.unwrap_or(Page::Home);
                 }
-                ui.label(title(name, 24.));
+                ui.label(title(
+                    name,
+                    if ui.available_width() > 1000. {
+                        27.
+                    } else {
+                        24.
+                    },
+                ));
                 if self.page == Page::Home
                     && let Some(s) = &self.state
                     && let Ok(items) = &s.inventory
                 {
                     let n: usize = items.iter().map(|d| d.count).sum();
-                    ui.label(hint(format!(
-                        "  {n} détecté{}",
-                        if n > 1 { "s" } else { "" }
-                    )));
+                    if n > 0 {
+                        ui.add_space(3.);
+                        ui.label(
+                            RichText::new(format!("{n} détecté{}", if n > 1 { "s" } else { "" }))
+                                .font(bold(13.))
+                                .color(ACCENT),
+                        );
+                    }
                 }
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -248,7 +266,7 @@ impl Control {
 
     pub fn footer(&mut self, root: &mut Ui) {
         Panel::bottom("status")
-            .frame(Frame::new().fill(RAIL).inner_margin(Margin::symmetric(23, 9)))
+            .frame(Frame::new().fill(RAIL).inner_margin(Margin::symmetric(27, 8)))
             .show_inside(root, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     self.updates.menu(ui, &mut self.notice);
@@ -281,7 +299,8 @@ impl Control {
                     } else {
                         ui.label(hint(match self.page {
                             Page::Lab => "Essai local   •   Aucune modification du profil ou de la mémoire des appareils.",
-                            Page::Home => "Détection automatique active     •     Sélectionne un appareil pour le configurer.",
+                            Page::Home if self.state.as_ref().is_some_and(|s| s.inventory.as_ref().is_ok_and(Vec::is_empty)) => "Détection automatique active. Les appareils apparaîtront dès leur connexion.",
+                            Page::Home => "Détection automatique active. Sélectionne un appareil pour le configurer.",
                             Page::Diagnostics => "Le diagnostic ne modifie aucun réglage.",
                             Page::Assignments => "Les affectations Windows et les commandes en mémoire embarquée se règlent séparément.",
                             Page::Macros => "Laisse le raccourci vide pour déclencher la macro uniquement depuis une affectation.",

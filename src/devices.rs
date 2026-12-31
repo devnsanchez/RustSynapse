@@ -58,17 +58,44 @@ pub fn color_controls(ui: &mut Ui, l: &mut Lighting) {
             [248, 248, 255],
         ] {
             let (r, resp) = ui.allocate_exact_size(vec2(27., 30.), Sense::click());
-            focus_ring(ui, &resp);
             let c = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
-            ui.painter().circle_filled(r.center(), 11., c);
-            if l.rgb == rgb || resp.hovered() {
+            let selected = l.rgb == rgb;
+            let name = format!("#{:02X}{:02X}{:02X}", rgb[0], rgb[1], rgb[2]);
+            resp.widget_info(|| {
+                WidgetInfo::selected(WidgetType::RadioButton, true, selected, name.as_str())
+            });
+            let heat = hover_amount(&resp);
+            ui.painter().circle_filled(r.center(), 10.5 + heat, c);
+            if selected || resp.hovered() || resp.has_focus() {
                 ui.painter().circle_stroke(
                     r.center(),
                     14.,
-                    Stroke::new(1.3_f32, if l.rgb == rgb { TEXT } else { MUTED }),
+                    Stroke::new(
+                        1.5_f32,
+                        if resp.has_focus() {
+                            FOCUS
+                        } else if selected {
+                            TEXT
+                        } else {
+                            MUTED
+                        },
+                    ),
                 );
             }
-            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            if selected {
+                ui.painter().text(
+                    r.center(),
+                    Align2::CENTER_CENTER,
+                    "\u{E73E}",
+                    glyph(12.),
+                    ON_ACCENT,
+                );
+            }
+            if resp
+                .on_hover_text(name)
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .clicked()
+            {
                 l.rgb = rgb;
             }
         }
@@ -89,12 +116,15 @@ fn slider(ui: &mut Ui, value: &mut u16, min: u16, max: u16, step: u16, unit: &st
     ui.horizontal(|ui| {
         let w = (ui.available_width() - 111.).max(60.);
         ui.spacing_mut().slider_width = w;
-        ui.add(
-            Slider::new(value, min..=max)
-                .step_by(f64::from(step))
-                .show_value(false)
-                .trailing_fill(true),
-        );
+        ui.scope(|ui| {
+            style_slider(ui);
+            ui.add(
+                Slider::new(value, min..=max)
+                    .step_by(f64::from(step))
+                    .show_value(false)
+                    .trailing_fill(true),
+            );
+        });
         ui.add(
             DragValue::new(value)
                 .range(min..=max)
@@ -290,7 +320,7 @@ impl Control {
             ui.spacing_mut().item_spacing.x = if wide { 32. } else { 16. };
             ui.vertical(|ui| {
                 ui.set_width(photo_width);
-                ui.label(title(self.device_name(d), if wide { 24. } else { 20. }));
+                ui.label(title(self.device_name(d), if wide { 25. } else { 20. }));
                 let mut status = match self.reading(d) {
                     Some(info) if d.wired(info.pid) => "USB filaire".to_owned(),
                     Some(_) => "Sans fil 2,4 GHz".to_owned(),
@@ -355,8 +385,9 @@ impl Control {
                 let (message, color) = comparison(&draft, observed);
                 ui.add_space(if wide { 8. } else { 3. });
                 ui.horizontal(|ui| {
-                    let (mark, _) = ui.allocate_exact_size(vec2(2., 14.), Sense::hover());
-                    ui.painter().rect_filled(mark, 1, color);
+                    let (mark, _) = ui.allocate_exact_size(Vec2::splat(15.), Sense::hover());
+                    ui.painter().circle_filled(mark.center(), 7., color.gamma_multiply(0.14));
+                    ui.painter().circle_filled(mark.center(), 3.5, color);
                     ui.label(title(message, 14.).color(color));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui.add_enabled(!self.waiting, Link::new("Actualiser"))
@@ -373,9 +404,11 @@ impl Control {
     }
 
     fn summary(&self, ui: &mut Ui, d: Device) {
-        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 195.), Sense::hover());
+        let height = (ui.clip_rect().height() - 318.).clamp(124., 195.);
+        let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+        let row = |y: f32| r.top() + y * height / 195.;
         let p = ui.painter();
-        p.rect_filled(r, 10, PANEL);
+        p.rect(r, 14, PANEL, Stroke::new(1_f32, LINE), StrokeKind::Inside);
         let right = Rect::from_min_max(
             pos2(
                 (r.left() + 318.).max(r.left() + r.width() * 0.49),
@@ -388,13 +421,7 @@ impl Control {
         }
         let left = r.left() + 24.;
         let text = |y: f32, txt: &str, font: FontId, color: Color32| {
-            p.text(
-                pos2(left, r.top() + y),
-                Align2::LEFT_CENTER,
-                txt,
-                font,
-                color,
-            );
+            p.text(pos2(left, row(y)), Align2::LEFT_CENTER, txt, font, color);
         };
         let reading = self.reading(d);
         let online = reading.is_some();
@@ -405,15 +432,20 @@ impl Control {
             None => "INDISPONIBLE",
         };
         let c = if online { SUCCESS } else { MUTED };
-        p.circle_filled(pos2(left + 4., r.top() + 31.), 3.8, c);
+        p.circle_filled(pos2(left + 4., row(31.)), 3.8, c);
         p.text(
-            pos2(left + 16., r.top() + 31.),
+            pos2(left + 16., row(31.)),
             Align2::LEFT_CENTER,
             status,
             bold(12.5),
             c,
         );
-        text(66., self.device_name(d), bold(24.), TEXT);
+        text(
+            66.,
+            self.device_name(d),
+            display(if height < 160. { 21. } else { 26. }),
+            TEXT,
+        );
         if let Some(info) = reading {
             if info.battery.is_some() {
                 let battery = info
@@ -425,7 +457,7 @@ impl Control {
                 } else {
                     ""
                 };
-                let br = Rect::from_min_size(pos2(left, r.top() + 98.), vec2(24., 12.));
+                let br = Rect::from_min_size(pos2(left, row(104.) - 6.), vec2(24., 12.));
                 p.rect_stroke(br, 2, Stroke::new(1_f32, MUTED), StrokeKind::Inside);
                 p.rect_filled(
                     Rect::from_center_size(br.right_center() + vec2(1., 0.), vec2(2., 5.)),
@@ -440,7 +472,7 @@ impl Control {
                     );
                 }
                 p.text(
-                    pos2(left + 36., r.top() + 103.),
+                    pos2(left + 36., row(104.)),
                     Align2::LEFT_CENTER,
                     format!("{battery}{charge}"),
                     bold(15.),
@@ -553,7 +585,9 @@ impl Control {
                 }
                 let active = self.section == section;
                 let (r, resp) = ui.allocate_exact_size(vec2(width, 40.), Sense::click());
-                resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, active, name));
+                resp.widget_info(|| {
+                    WidgetInfo::selected(WidgetType::SelectableLabel, true, active, name)
+                });
                 selection(ui, &resp, active, true);
                 let color = if active || resp.hovered() {
                     TEXT
@@ -622,7 +656,10 @@ impl Control {
         let perf = self.section == Performance;
         let advanced = self.section == Advanced;
         let live = self.reading(d).map(|r| r.advanced);
-        let sensor = self.reading(d).filter(|_| advanced).and_then(|r| r.sensor.clone());
+        let sensor = self
+            .reading(d)
+            .filter(|_| advanced)
+            .and_then(|r| r.sensor.clone());
         panel().show(ui, |ui| {
             ui.set_width(ui.available_width());
             let mut can_apply = true;
