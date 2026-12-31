@@ -1,10 +1,10 @@
-name: Qualification Windows de RustSynapse 1.0.0
+name: Qualification Windows de RustSynapse 1.1.0
 
 on:
   workflow_dispatch:
     inputs:
       verified_sha256:
-        description: SHA-256 du paquet 1.0.0 contrôlé avant les essais
+        description: SHA-256 du paquet 1.1.0 contrôlé avant les essais
         required: true
         type: string
 
@@ -28,13 +28,13 @@ jobs:
     env:
       MODE: ${{ matrix.mode }}
       EXPECTED: ${{ inputs.verified_sha256 }}
-      CANDIDATE: 'RustPilot-rustsynapse-1.0.0-windows-x64.msi'
-      REVISION: '9dfce1a06124c5bcbdd619106df6efd39bed3fc7'
+      CANDIDATE: 'RustPilot-rustsynapse-1.1.0-windows-x64.msi'
+      REVISION: '988fe3991b1dd649d7b26b817ed372cdcaa7b5a0'
     steps:
       - name: Vérifier les sources et le banc sans identifiants
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:EXPECTED -ne 'feeafbeff42376c375195072b67feec4e010fabd85013bde990791dc56fcce0f' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
+          if ($env:EXPECTED -ne 'a5687106ea0f8b030eb314975568a2cd288a81a4d71441d2de5af5160eddabde' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
               $env:GITHUB_SHA -cnotmatch '^[a-f0-9]{40}$') { throw 'Banc ou paquet incorrect.' }
           git -c credential.helper= -c credential.interactive=false clone --no-tags --single-branch --branch main --depth 10 --no-checkout https://github.com/devnsanchez/RustSynapse.git .
           if ($LASTEXITCODE) { throw 'Sources inaccessibles.' }
@@ -55,12 +55,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $releases = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" | ConvertFrom-Json
           if ($LASTEXITCODE) { throw 'Brouillon inaccessible.' }
-          $draft = @($releases | Where-Object tag_name -CEQ 'windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7')
+          $draft = @($releases | Where-Object tag_name -CEQ 'windows-988fe3991b1dd649d7b26b817ed372cdcaa7b5a0')
           if ($draft.Count -ne 1 -or !$draft[0].draft -or $draft[0].prerelease -or
               $draft[0].target_commitish -cne $env:REVISION) { throw 'Origine du paquet incorrecte.' }
           $asset = @($draft[0].assets | Where-Object name -CEQ $env:CANDIDATE)
           if ($asset.Count -ne 1 -or $asset[0].state -cne 'uploaded' -or $asset[0].id -notmatch '^[0-9]+$' -or
-              $asset[0].digest -cne 'sha256:feeafbeff42376c375195072b67feec4e010fabd85013bde990791dc56fcce0f') { throw 'Fichier inattendu.' }
+              $asset[0].digest -cne 'sha256:a5687106ea0f8b030eb314975568a2cd288a81a4d71441d2de5af5160eddabde') { throw 'Fichier inattendu.' }
           $file = Join-Path $env:RUNNER_TEMP $env:CANDIDATE
           if (Test-Path -LiteralPath $file) { throw 'Destination occupée.' }
           gh api -H 'Accept: application/octet-stream' "repos/$env:GITHUB_REPOSITORY/releases/assets/$($asset[0].id)" > $file
@@ -73,15 +73,15 @@ jobs:
             App = 'rustsynapse'
             Mode = $env:MODE
             Package = Join-Path $env:RUNNER_TEMP $env:CANDIDATE
-            Version = '1.0.0'
+            Version = '1.1.0'
             Sha256 = $env:EXPECTED
-            ExeSha256 = '5ae00998f5caa274a9e0ee71d0d451958c0aabf790dcd44a8c02add478cc51ff'
+            ExeSha256 = 'a1ff3084f8233ef5ef3f25a44d5375dcebce9b8c651fabd6e6d748e3960a2791'
           }
           if ($env:MODE -ceq 'upgrade') {
-            $params.PreviousPackage = Join-Path $env:RUNNER_TEMP 'RustPilot-rustsynapse-0.10.9-windows-x64.msi'
-            $params.PreviousVersion = '0.10.9'
-            $params.PreviousSha256 = '09ad8ea55470a7263da73b25749e0c14aab67f5b6b07b6916de154e745532bd1'
+            $params.PreviousPackage = Join-Path $env:RUNNER_TEMP 'RustPilot-rustsynapse-1.0.0-windows-x64.msi'
+            $params.PreviousVersion = '1.0.0'
+            $params.PreviousSha256 = 'feeafbeff42376c375195072b67feec4e010fabd85013bde990791dc56fcce0f'
             if (Test-Path -LiteralPath $params.PreviousPackage) { throw 'Destination occupée.' }
-            Invoke-WebRequest -Uri 'https://github.com/devnsanchez/RustSynapse/releases/download/windows-e2ff06c7edf7645cd92fcf62be4e66959bfb2d6d/RustPilot-rustsynapse-0.10.9-windows-x64.msi' -OutFile $params.PreviousPackage -MaximumRetryCount 2
+            Invoke-WebRequest -Uri 'https://github.com/devnsanchez/RustSynapse/releases/download/windows-9dfce1a06124c5bcbdd619106df6efd39bed3fc7/RustPilot-rustsynapse-1.0.0-windows-x64.msi' -OutFile $params.PreviousPackage -MaximumRetryCount 2
           }
           & ./.github/qualifier-v1.ps1 @params

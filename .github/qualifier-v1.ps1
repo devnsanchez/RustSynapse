@@ -32,13 +32,13 @@ if (!$IsWindows -or ![Environment]::Is64BitProcess -or
 $case = @{
     Name='RustSynapse'; Binary='RustSynapse.exe'; Data='RustSynapse'
     Key='RustPilot\Installations\rustsynapse'; Upgrade='{41EE7C58-C82A-5366-A125-AA63C34FB950}'
-    Old='0.10.9'; Baseline='09ad8ea55470a7263da73b25749e0c14aab67f5b6b07b6916de154e745532bd1'
-    Setup='feeafbeff42376c375195072b67feec4e010fabd85013bde990791dc56fcce0f'
-    Exe='5ae00998f5caa274a9e0ee71d0d451958c0aabf790dcd44a8c02add478cc51ff'
+    Old='1.0.0'; Baseline='feeafbeff42376c375195072b67feec4e010fabd85013bde990791dc56fcce0f'
+    Setup='a5687106ea0f8b030eb314975568a2cd288a81a4d71441d2de5af5160eddabde'
+    Exe='a1ff3084f8233ef5ef3f25a44d5375dcebce9b8c651fabd6e6d748e3960a2791'
 }
 $upgrade = $Mode -eq 'upgrade'
 $msi = $case.ContainsKey('Upgrade')
-if ($Version -cne '1.0.0' -or $Sha256 -ne $case.Setup -or $ExeSha256 -ne $case.Exe) {
+if ($Version -cne '1.1.0' -or $Sha256 -ne $case.Setup -or $ExeSha256 -ne $case.Exe) {
     throw 'Version ou empreinte hors du périmètre validé.'
 }
 if ($upgrade) {
