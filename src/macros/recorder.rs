@@ -394,7 +394,7 @@ pub(super) fn record_zone(
             let label = if active.is_some() {
                 "Arrêter"
             } else {
-                "Enregistrer ici"
+                "Capturer ici"
             };
             let label = RichText::new(label).font(bold(14.));
             let button = if active.is_some() {

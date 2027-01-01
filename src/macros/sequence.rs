@@ -3,6 +3,7 @@
 use super::*;
 use crate::program;
 
+pub(super) mod quick;
 mod selection;
 use selection::{DelayEdit, Edit};
 pub(super) use selection::{Selection, shortcuts_available};
@@ -285,7 +286,10 @@ fn key_field(ui: &mut Ui, text: &mut String, width: f32) {
     if field.changed() {
         text.retain(|c| !matches!(c, ',' | '×'));
     }
-    crate::mapping::pick_key(ui, text, false);
+    let button = ui
+        .button("AZERTY")
+        .on_hover_text("Composer une combinaison");
+    crate::mapping::key_menu(ui, button, text, false);
     if let Err(why) = shortcuts::check_shortcut(text) {
         field.on_hover_text(why);
     } else {
@@ -662,7 +666,8 @@ fn apply_row(items: &mut Vec<Item>, command: RowAction, current: &mut Selection)
 }
 
 fn empty_timeline(ui: &mut Ui, rule: &mut Rule) {
-    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), 175.), Sense::hover());
+    let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 54.).clamp(128., 224.);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
     let p = ui.painter();
     p.rect_filled(area, 6, RAIL);
     let center = area.center();
@@ -682,21 +687,21 @@ fn empty_timeline(ui: &mut Ui, rule: &mut Rule) {
     p.text(
         center + vec2(0., 5.),
         Align2::CENTER_CENTER,
-        "Enregistre tes gestes ou ajoute une étape",
+        "Choisis ta première action",
         bold(17.),
         TEXT,
     );
     p.text(
         center + vec2(0., 34.),
         Align2::CENTER_CENTER,
-        "Seul le cadre actif enregistre tes touches et tes clics.",
+        "Par exemple, choisis Touche, puis Ctrl et C pour copier.",
         FontId::proportional(14.),
         MUTED,
     );
     ui.horizontal_wrapped(|ui| {
         if rule.trigger.trim().is_empty() {
             ui.label(hint(
-                "Brouillon   ·   Tu pourras l’affecter dès la première action.",
+                "Tu pourras ensuite l’associer à une touche ou un bouton.",
             ));
         }
         let button = ui.link("Choisir un exemple");
@@ -751,7 +756,8 @@ pub(super) fn edit_sequence(
         empty_timeline(ui, rule);
         return;
     }
-    let (body, repeats) = shortcuts::split_repeat(&rule.sequence);
+    let (body, mut repeats) = shortcuts::split_repeat(&rule.sequence);
+    let original_repeats = repeats;
     let mut items = if body.is_empty() && repeats != 1 {
         vec![Item::new(0)]
     } else {
@@ -768,14 +774,14 @@ pub(super) fn edit_sequence(
     ui.horizontal(|ui| {
         ui.label(cap("CHRONOLOGIE"));
         ui.label(hint(format!("{count} / {MAX_STEPS}")));
-        if repeats != 1 {
-            ui.colored_label(ACCENT, format!("× {repeats}"));
-        }
+        ui.add_space(7.);
+        ui.label(hint("Répéter"));
+        repeat_editor(ui, &mut repeats);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             selection::header(ui, current, &original, &mut command);
         });
     });
-    let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 62.).clamp(170., 530.);
+    let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 62.).clamp(126., 530.);
     let reveal = ui.data_mut(|d| d.remove_temp::<usize>(select.with("scroll")));
     ScrollArea::vertical()
         .id_salt(editor)
@@ -984,7 +990,7 @@ pub(super) fn edit_sequence(
             ui.data_mut(|d| d.insert_temp(select.with("scroll"), i));
         }
     }
-    if original != items {
+    if original != items || repeats != original_repeats {
         rule.sequence = encode(&items, repeats);
     }
 }

@@ -173,6 +173,9 @@ fn dashboard_keeps_devices_and_lighting_controls_in_view() {
             "Mouse Dock Chroma",
             "Éclairage synchronisé",
             "Appliquer la sélection",
+            "Créer une macro",
+            "Zone de test",
+            "Outils",
         ] {
             assert!(
                 out.shapes.iter().any(|s| matches!(&s.shape, Shape::Text(t)
@@ -226,6 +229,94 @@ fn render_interface() {
         s.devices = [Ok(None), Ok(None)];
         s.dock = Ok(None);
         render_example(t, "qualif-interface", "sans-appareil", size);
+    }
+}
+
+fn macro_editor(rules: &[(&str, &str)]) -> Harness {
+    let mut t = sample_home();
+    t.app.page = Page::Macros;
+    for (name, body) in rules {
+        t.app.config.rules.push(crate::shortcuts::Rule {
+            name: (*name).into(),
+            sequence: (*body).into(),
+            ..Default::default()
+        });
+    }
+    t.app.saved = t.app.config.clone();
+    t
+}
+
+const SAMPLE_MACROS: &[(&str, &str)] = &[
+    ("Copier et coller", "Ctrl+C, 150 ms, Ctrl+V"),
+    ("Double clic", "Double clic"),
+    ("Lecture ou pause", "Lecture / pause"),
+    ("Sélectionner la ligne", "Début, Maj+Fin"),
+];
+
+#[test]
+fn macro_creation_fits_without_changing_the_profile() {
+    for size in [[960, 635], [1070, 710], [1240, 800], [1600, 950]] {
+        let mut t = macro_editor(SAMPLE_MACROS);
+        let before = t.app.config.clone();
+        for (gallery, controls) in [
+            (
+                false,
+                &[
+                    "Touche",
+                    "Souris",
+                    "Pause",
+                    "Texte",
+                    "Média",
+                    "Affecter",
+                    "Parcourir les modèles",
+                ][..],
+            ),
+            (
+                true,
+                &[
+                    "Mes macros",
+                    "Copier et coller",
+                    "Annuler deux fois",
+                    "Ajouter une macro",
+                ][..],
+            ),
+        ] {
+            if gallery {
+                t.app.open_macro_gallery(&t.ctx);
+            }
+            let _ = frame(&mut t, size, 1);
+            let out = frame(&mut t, size, 2);
+            for label in controls {
+                assert!(
+                    out.shapes
+                        .iter()
+                        .any(|s| matches!(&s.shape, Shape::Text(text)
+                            if text.galley.text().ends_with(label) && !text.galley.elided
+                            && s.clip_rect.expand(1.).contains_rect(text.visual_bounding_rect())
+                        )),
+                    "{size:?} {label}"
+                );
+            }
+            assert_eq!(t.app.config, before);
+            assert!(!t.app.armed && !t.app.bindings.active());
+            assert!(t.jobs.try_recv().is_err());
+        }
+    }
+}
+
+#[test]
+#[ignore = "Rendu logiciel sur des profils fictifs, sans entrée ni fenêtre"]
+fn render_macros() {
+    for size in [[960, 635], [1240, 800]] {
+        for (name, rules) in [
+            ("modeles", &[][..]),
+            ("brouillon", &[("Macro 1", "")][..]),
+            ("editeur", SAMPLE_MACROS),
+        ] {
+            let t = macro_editor(rules);
+            render_example(t, "qualif-macros", name, size);
+        }
+        render_example(sample_home(), "qualif-macros", "accueil", size);
     }
 }
 

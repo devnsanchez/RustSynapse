@@ -78,6 +78,10 @@ fn groups(group: u8) -> Vec<Vec<String>> {
 
 pub(crate) fn pick_key(ui: &mut Ui, current: &mut String, trigger: bool) {
     let button = ui.button("…").on_hover_text("Composer une combinaison");
+    key_menu(ui, button, current, trigger);
+}
+
+pub(crate) fn key_menu(ui: &Ui, button: Response, current: &mut String, trigger: bool) {
     let id = button.id.with("picker");
     if button.clicked() {
         ui.data_mut(|d| d.insert_temp(id, Choice::initial(current, trigger)));
@@ -91,6 +95,22 @@ pub(crate) fn pick_key(ui: &mut Ui, current: &mut String, trigger: bool) {
             ui.set_width(385.);
             ui.spacing_mut().button_padding = vec2(7., 4.);
             ui.spacing_mut().item_spacing = vec2(4., 4.);
+            if !trigger {
+                ui.horizontal_wrapped(|ui| {
+                    for (label, chord) in [
+                        ("Copier", "Ctrl+C"),
+                        ("Coller", "Ctrl+V"),
+                        ("Couper", "Ctrl+X"),
+                        ("Tout sélectionner", "Ctrl+A"),
+                    ] {
+                        if ui.button(label).on_hover_text(chord).clicked() {
+                            chord.clone_into(current);
+                            ui.close();
+                        }
+                    }
+                });
+                ui.separator();
+            }
             ui.horizontal(|ui| {
                 for (value, label) in choice.modifiers.iter_mut().zip(["Ctrl", "Alt", "Maj"]) {
                     ui.toggle_value(value, label);

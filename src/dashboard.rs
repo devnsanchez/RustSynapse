@@ -102,6 +102,63 @@ fn tile_line(p: &Painter, at: Pos2, width: f32, text: &str, font: FontId, color:
     p.galley(at - vec2(0., line.size().y / 2.), line, color);
 }
 
+fn shortcut(ui: &mut Ui, width: f32, compact: bool, icon: &str, label: &str, note: &str) -> bool {
+    let height = if compact { 36. } else { 68. };
+    let (r, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, label));
+    let p = ui.painter();
+    let heat = hover_amount(&response);
+    p.rect_filled(r, 10, PANEL.lerp_to_gamma(FIELD, heat));
+    p.rect_stroke(
+        r,
+        10,
+        Stroke::new(1_f32, LINE.lerp_to_gamma(ACCENT, heat)),
+        StrokeKind::Inside,
+    );
+    let icon_pos = r.left_center() + vec2(if compact { 24. } else { 36. }, 0.);
+    if !compact {
+        p.circle_filled(icon_pos, 18., SELECTED);
+    }
+    p.text(icon_pos, Align2::CENTER_CENTER, icon, glyph(17.), ACCENT);
+    p.text(
+        r.left_center()
+            + if compact {
+                vec2(45., 0.)
+            } else {
+                vec2(68., -11.)
+            },
+        Align2::LEFT_CENTER,
+        label,
+        bold(if compact { 14. } else { 16. }),
+        TEXT.lerp_to_gamma(ACCENT, heat),
+    );
+    if !compact {
+        tile_line(
+            p,
+            r.left_center() + vec2(68., 12.),
+            width - 113.,
+            note,
+            FontId::proportional(14.),
+            MUTED,
+        );
+    }
+    p.text(
+        r.right_center() - vec2(24., 0.),
+        Align2::CENTER_CENTER,
+        "\u{E76C}",
+        glyph(14.),
+        ACCENT,
+    );
+    focus_ring(ui, &response);
+    let response = response.on_hover_cursor(CursorIcon::PointingHand);
+    if compact {
+        response.on_hover_text(note)
+    } else {
+        response
+    }
+    .clicked()
+}
+
 fn observed_light(r: &Reading) -> Option<Lighting> {
     let effect = r.effect?;
     Some(Lighting {
@@ -116,7 +173,8 @@ fn observed_light(r: &Reading) -> Option<Lighting> {
 }
 
 fn tile(ui: &mut Ui, item: &hardware::Detected, reading: Option<&Reading>, width: f32) -> bool {
-    let height = (ui.ctx().content_rect().height() - 504.).clamp(234., 340.);
+    let screen = ui.ctx().content_rect().height();
+    let height = (screen - 504.).clamp(if screen < 670. { 208. } else { 234. }, 340.);
     let (r, resp) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     let heat = if resp.has_focus() {
         1.
@@ -451,7 +509,33 @@ impl Control {
             self.page = page;
             self.section = Default::default();
         }
-        ui.add_space(9.);
+        let compact = ui.ctx().content_rect().height() < 710.;
+        if compact {
+            ui.spacing_mut().item_spacing.y = 7.;
+        }
+        ui.horizontal(|ui| {
+            let width = (ui.available_width() - ui.spacing().item_spacing.x) * 0.5;
+            if shortcut(
+                ui,
+                width,
+                compact,
+                "\u{E945}",
+                "Créer une macro",
+                "Choisis un modèle ou compose ta séquence.",
+            ) {
+                self.open_macro_gallery(ui.ctx());
+            }
+            if shortcut(
+                ui,
+                width,
+                compact,
+                "\u{E9D9}",
+                "Zone de test",
+                "Teste tes commandes sans modifier le profil.",
+            ) {
+                self.open_lab(None);
+            }
+        });
         let available = [
             self.reading(Device::Mouse).is_some(),
             self.reading(Device::Keyboard).is_some(),
@@ -461,56 +545,6 @@ impl Control {
             self.sync_controls(ui, available);
         } else if self.energy.state.rule.is_some() {
             self.power_controls(ui, [false; 3]);
-        }
-        ui.add_space(9.);
-        let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 68.), Sense::click());
-        let p = ui.painter();
-        let hover = resp.hovered() || resp.has_focus();
-        let accent = if hover { ACCENT } else { TEXT };
-        p.rect_filled(r, 13, if hover { FIELD } else { PANEL });
-        p.circle_filled(r.left_center() + vec2(36., 0.), 18., SELECTED);
-        p.text(
-            r.left_center() + vec2(36., 0.),
-            Align2::CENTER_CENTER,
-            "\u{E9D9}",
-            glyph(18.),
-            ACCENT,
-        );
-        p.text(
-            r.left_center() + vec2(70., -11.),
-            Align2::LEFT_CENTER,
-            "Zone de test",
-            bold(16.),
-            accent,
-        );
-        tile_line(
-            p,
-            r.left_center() + vec2(70., 12.),
-            r.width() - 172.,
-            "Vérifie les boutons, le clavier et la lecture des macros sans modifier le profil.",
-            FontId::proportional(14.),
-            MUTED,
-        );
-        p.text(
-            r.right_center() - vec2(46., 0.),
-            Align2::RIGHT_CENTER,
-            "Ouvrir",
-            bold(14.),
-            ACCENT,
-        );
-        p.text(
-            r.right_center() - vec2(24., 0.),
-            Align2::CENTER_CENTER,
-            "\u{E76C}",
-            glyph(14.),
-            ACCENT,
-        );
-        focus_ring(ui, &resp);
-        resp.widget_info(|| {
-            WidgetInfo::labeled(WidgetType::Button, true, "Ouvrir la zone de test")
-        });
-        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-            self.open_lab(None);
         }
     }
 

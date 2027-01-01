@@ -20,6 +20,12 @@ pub(super) struct History {
 }
 
 impl History {
+    pub fn renamed(&mut self, title: &str) {
+        if let Some((_, name)) = &mut self.owner {
+            title.clone_into(name);
+        }
+    }
+
     pub fn begin(&mut self, index: usize, rule: &Rule) {
         if self
             .owner
@@ -132,6 +138,25 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_local_rename_keeps_the_undo_stack() {
+        let mut history = History::default();
+        let mut rule = Rule {
+            name: "Macro 1".into(),
+            ..Default::default()
+        };
+        history.begin(0, &rule);
+        rule.sequence = "Ctrl+C".into();
+        history.finish(&rule.sequence, false);
+        rule.name = "Copie".into();
+        history.renamed(&rule.name);
+        history.begin(0, &rule);
+        history.restore(&mut rule.sequence, false);
+        assert!(rule.sequence.is_empty());
+        assert_eq!(rule.name, "Copie");
+    }
+
     #[test]
     fn undo_groups_recording_and_never_crosses_macros() {
         let mut history = History::default();

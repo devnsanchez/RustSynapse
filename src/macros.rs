@@ -15,7 +15,7 @@ pub use recorder::recording;
 mod sequence;
 use sequence::edit_sequence;
 
-const STARTERS: [(&str, &str, &str); 4] = [
+const STARTERS: [(&str, &str, &str); 8] = [
     (
         "Copier et coller",
         "Ctrl+C   →   150 ms   →   Ctrl+V",
@@ -35,6 +35,22 @@ const STARTERS: [(&str, &str, &str); 4] = [
         "Annuler deux fois",
         "Ctrl+Z   →   200 ms   ×   2",
         "Boucle 2, Ctrl+Z, 200 ms, Fin boucle",
+    ),
+    (
+        "Sélectionner et copier",
+        "Ctrl+A   →   Ctrl+C",
+        "Ctrl+A, Ctrl+C",
+    ),
+    ("Coller sans mise en forme", "Ctrl+Maj+V", "Ctrl+Maj+V"),
+    (
+        "Double clic",
+        "Deux clics gauches espacés de 40 ms",
+        "Double clic",
+    ),
+    (
+        "Lecture ou pause",
+        "Contrôler le lecteur multimédia",
+        "Lecture / pause",
     ),
 ];
 
@@ -84,7 +100,7 @@ fn details(ui: &mut Ui, rule: &mut Rule, folder: &mut String, linked: &[String])
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().button_padding = vec2(4., 2.);
         let name = if rule.trigger.trim().is_empty() {
-            "Ajouter un raccourci"
+            "Raccourci global"
         } else {
             &rule.trigger
         };
@@ -92,7 +108,7 @@ fn details(ui: &mut Ui, rule: &mut Rule, folder: &mut String, linked: &[String])
         let text = if !folder.is_empty() {
             format!("{glyph}   {name}    /    {folder}")
         } else {
-            format!("{glyph}   {name} ou un dossier")
+            format!("{glyph}   {name} et dossier")
         };
         let text = if folder.is_empty() && !rule.trigger.is_empty() {
             format!("{glyph}   {name}")
@@ -137,7 +153,8 @@ fn details(ui: &mut Ui, rule: &mut Rule, folder: &mut String, linked: &[String])
                             .hint_text("Ctrl+Maj+F8"),
                     )
                     .on_hover_text(help);
-                    crate::mapping::pick_key(ui, &mut rule.trigger, true);
+                    let button = ui.button("AZERTY");
+                    crate::mapping::key_menu(ui, button, &mut rule.trigger, true);
                     ui.label(hint("Dossier"));
                     ui.add(
                         TextEdit::singleline(folder)
@@ -284,7 +301,10 @@ impl Control {
         if self.armed || self.bindings.active() || has_hotkey {
             ui.horizontal_wrapped(|ui| {
                 if self.bindings.active() || self.armed {
-                    ui.colored_label(GOLD, "Lecture seule pendant l’utilisation des commandes.");
+                    ui.colored_label(GOLD, "Lecture seule");
+                    ui.label(hint(
+                        "Pour modifier les macros, suspends les commandes actives.",
+                    ));
                     if self.bindings.active() && ui.link("Suspendre les affectations").clicked() {
                         self.bindings.stop();
                         self.notice = Some(Ok("Affectations suspendues.".into()));
@@ -316,15 +336,20 @@ impl Control {
         self.macro_session(ui);
         let id = Id::new("macro_selected");
         let locked = self.armed || self.bindings.active();
-        if self.config.rules.is_empty() {
-            ui.add_enabled_ui(!locked, |ui| self.empty_macros(ui));
+        let gallery = Id::new("macro_gallery");
+        if self.config.rules.is_empty()
+            || ui
+                .data_mut(|d| d.get_temp::<bool>(gallery))
+                .unwrap_or_default()
+        {
+            self.macro_gallery(ui, locked);
             return;
         }
         let mut index = ui
             .data_mut(|d| d.get_temp::<usize>(id))
             .unwrap_or_default()
             .min(self.config.rules.len() - 1);
-        let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 8.).clamp(411., 780.);
+        let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 8.).clamp(386., 840.);
         let width = (ui.available_width() * 0.247).clamp(224., 298.);
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
@@ -484,6 +509,9 @@ impl Control {
             false
         });
         if !capturing {
+            if let Err(message) = sequence::quick::bar(ui, rule, &mut history.selection) {
+                self.notice = Some(Err(message.into()));
+            }
             edit_sequence(ui, rule, &names, &mut history.selection);
         }
         if enabled {
@@ -495,6 +523,8 @@ impl Control {
                 } else {
                     self.notice = Some(Err(format!("{why} Le nom précédent est conservé.")));
                 }
+            } else if title != old {
+                history.renamed(&title);
             }
         }
         let rules = &self.config.rules;

@@ -406,7 +406,7 @@ mod detection;
 mod picker;
 pub(crate) mod visual;
 pub(crate) use detection::{key_code as detected_key, wheel_key};
-pub(crate) use picker::pick_key;
+pub(crate) use picker::{key_menu, pick_key};
 
 fn paste(
     b: &mut Bindings,
@@ -844,6 +844,7 @@ impl Control {
             .collect::<Vec<_>>();
         let b = &mut self.config.profiles[self.config.selected].assignments;
         let mut jump = false;
+        let mut create = false;
         let pending = ed.pending_macro.clone();
         ui.horizontal_wrapped(|ui| {
             for (mouse, text, name) in [(true, "Souris", names[0]), (false, "Clavier", names[1])] {
@@ -970,7 +971,7 @@ impl Control {
                 if ed.pending_macro.is_none() && b.get(ed.key, ed.shifted) == Action::Default {
                     ui.add_space(6.);
                     if ui.link("Créer une macro").clicked() {
-                        jump = true;
+                        create = true;
                     }
                 }
             });
@@ -1008,7 +1009,7 @@ impl Control {
             .on_hover_text("Les boutons ayant une action standard restent disponibles.");
             if b.get(ed.key, ed.shifted) != Action::Default && ui.link("Créer une macro").clicked()
             {
-                jump = true;
+                create = true;
             }
         });
         if !b.entries.is_empty() {
@@ -1053,9 +1054,17 @@ impl Control {
                 self.notice = None;
             }
         }
-        if jump {
+        if create || jump {
             ed.stop_detection();
-            self.page = Page::Macros;
+            if create || self.config.rules.is_empty() {
+                self.open_macro_gallery(ui.ctx());
+            } else {
+                ui.data_mut(|d| {
+                    d.remove::<bool>(Id::new("macro_gallery"));
+                    d.remove::<String>(Id::new("macro_selected").with("filter"));
+                });
+                self.page = Page::Macros;
+            }
         }
     }
 }

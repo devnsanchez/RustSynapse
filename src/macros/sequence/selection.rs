@@ -358,11 +358,9 @@ pub(super) fn header(
     command: &mut Option<RowAction>,
 ) {
     if !current.grouped() {
-        let tip = "Clique pour modifier une étape. Fais glisser son numéro pour la déplacer.";
-        ui.label(hint(
-            "Ctrl + clic pour choisir   ·   Maj + clic pour une plage",
-        ))
-        .on_hover_text(tip);
+        let tip = "Ctrl + clic pour sélectionner plusieurs étapes. Maj + clic pour une plage.";
+        ui.label(hint("Clique pour modifier · Glisse pour déplacer"))
+            .on_hover_text(tip);
         return;
     }
     let text = match current.len() {

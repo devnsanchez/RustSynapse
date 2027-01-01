@@ -78,6 +78,7 @@ fn keys_illustration(ui: &mut Ui) {
     let y = r.center().y - 4.;
     let center = r.center().x;
     let offset = (width * 0.34).min(162.);
+    stage(p, r, ACCENT, 0.55);
     p.line_segment(
         [pos2(center - offset, y), pos2(center + offset, y)],
         Stroke::new(1.5_f32, LINE),
@@ -85,19 +86,14 @@ fn keys_illustration(ui: &mut Ui) {
     for (x, letter) in [(center - offset, "C"), (center + offset, "V")] {
         for (x, w, label) in [(x - 22., 53., "Ctrl"), (x + 26., 36., letter)] {
             let key = Rect::from_center_size(pos2(x, y), vec2(w, 36.));
-            p.rect_filled(key.translate(vec2(0., 4.)), 6, LINE);
+            p.rect_filled(key.translate(vec2(0., 4.)), 6, SELECTED);
             p.rect_filled(key, 6, FIELD);
-            p.rect_stroke(
-                key,
-                6,
-                Stroke::new(1_f32, Color32::from_gray(78)),
-                StrokeKind::Inside,
-            );
+            p.rect_stroke(key, 6, Stroke::new(1_f32, BORDER), StrokeKind::Inside);
             p.text(key.center(), Align2::CENTER_CENTER, label, bold(16.), TEXT);
         }
     }
     let clock = pos2(center, y);
-    p.circle_filled(clock, 24., SELECTED);
+    p.circle_filled(clock, 25., SELECTED);
     p.circle_stroke(clock, 15., Stroke::new(1.6_f32, ACCENT));
     p.line_segment([clock - vec2(0., 10.), clock], Stroke::new(1.8_f32, ACCENT));
     p.line_segment([clock, clock + vec2(7., 4.)], Stroke::new(1.8_f32, ACCENT));
@@ -117,29 +113,47 @@ fn keys_illustration(ui: &mut Ui) {
     }
 }
 
-fn starter_row(ui: &mut Ui, title: &str, note: &str, index: usize) -> bool {
-    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), 66.), Sense::click());
+fn template_name(rules: &[Rule], base: &str) -> String {
+    let mut name = base.to_owned();
+    let mut n = 2;
+    while rules
+        .iter()
+        .any(|r| r.name.trim().eq_ignore_ascii_case(&name))
+    {
+        name = format!("{base} ({n})");
+        n += 1;
+    }
+    name
+}
+
+fn starter_row(ui: &mut Ui, title: &str, note: &str, index: usize, height: f32) -> bool {
+    let (r, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     let p = ui.painter();
     let hover = response.hovered() || response.has_focus();
-    if hover {
-        p.rect_filled(r, 4, FIELD);
-    }
+    selection(ui, &response, false, false);
+    p.line_segment(
+        [r.left_bottom() + vec2(48., 0.), r.right_bottom()],
+        Stroke::new(1_f32, LINE),
+    );
     p.text(
         r.left_center() + vec2(22., 0.),
         Align2::CENTER_CENTER,
-        ["\u{E8C8}", "\u{E8E3}", "\u{E8D2}", "\u{E7A7}"][index],
+        [
+            "\u{E8C8}", "\u{E8E3}", "\u{E8D2}", "\u{E7A7}", "\u{E8B3}", "\u{E77F}", "\u{E962}",
+            "\u{E768}",
+        ][index],
         glyph(18.),
         if hover { ACCENT } else { MUTED },
     );
     p.text(
-        r.min + vec2(48., 11.),
+        r.left_center() + vec2(48., -21.),
         Align2::LEFT_TOP,
         title,
         bold(16.),
         TEXT,
     );
     p.text(
-        r.min + vec2(48., 34.),
+        r.left_center() + vec2(48., 2.),
         Align2::LEFT_TOP,
         note,
         FontId::proportional(14.),
@@ -159,70 +173,101 @@ fn starter_row(ui: &mut Ui, title: &str, note: &str, index: usize) -> bool {
 }
 
 impl Control {
-    pub(super) fn empty_macros(&mut self, ui: &mut Ui) {
+    pub(crate) fn open_macro_gallery(&mut self, ctx: &Context) {
+        self.page = crate::Page::Macros;
+        ctx.data_mut(|d| d.insert_temp(Id::new("macro_gallery"), true));
+    }
+
+    pub(super) fn macro_gallery(&mut self, ui: &mut Ui, locked: bool) {
+        let gallery = Id::new("macro_gallery");
+        let selected = Id::new("macro_selected");
+        let count = self.config.rules.len();
         let width = ui.available_width();
-        let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 8.).clamp(380., 520.);
-        let left = (width * 0.55).floor();
-        let guidance =
-            "Enregistre une suite de touches et de clics, puis associe-la à une seule commande.";
+        let height = (ui.clip_rect().bottom() - ui.cursor().min.y - 8.).clamp(380., 558.);
+        let left = (width * 0.47).floor();
         let mut create = None;
+        let mut back = false;
+        let can_create = !locked && count < MAX_RULES;
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(left);
-                panel()
-                    .inner_margin(Margin::symmetric(27, 24))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.set_min_height(height - 50.);
-                        ui.add_space(((height - 374.) * 0.33).max(0.));
-                        ui.vertical_centered(|ui| {
-                            keys_illustration(ui);
-                            ui.label(title("Ta première macro", 25.));
-                            ui.add_space(3.);
-                            ui.label(hint(guidance));
-                            ui.add_space(13.);
-                            if btn(ui, "+  Ajouter une macro", true).clicked() {
-                                create = Some(Rule {
-                                    name: "Macro 1".into(),
-                                    ..Default::default()
-                                });
-                            }
-                            ui.add_space(4.);
-                            let import = ui.link("Importer une macro");
-                            Popup::menu(&import).show(|ui| self.import_macro_ui(ui));
+                panel().inner_margin(Margin::symmetric(25, 20)).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.set_min_height(height - 42.);
+                    if count > 0 {
+                        back = ui.link("←   Mes macros").clicked();
+                    } else {
+                        ui.label(cap("CRÉATION"));
+                    }
+                    ui.add_space(((height - 378.) * 0.4).max(0.));
+                    keys_illustration(ui);
+                    ui.label(title(if count == 0 { "Ta première macro" } else { "Nouvelle macro" }, 25.));
+                    ui.label(hint("Choisis tes actions ou enregistre tes gestes. Tu pourras ensuite affecter la macro à une touche ou à un bouton."));
+                    ui.add_space(9.);
+                    if count >= MAX_RULES {
+                        ui.colored_label(GOLD, "Bibliothèque pleine · 256 macros");
+                    } else {
+                        ui.add_enabled_ui(can_create, |ui| {
+                            ui.horizontal_wrapped(|ui| {
+                                if btn(ui, "+  Ajouter une macro", true).clicked() {
+                                    create = Some(None);
+                                }
+                                let import = ui.link("Importer");
+                                Popup::menu(&import).show(|ui| self.import_macro_ui(ui));
+                            });
                         });
-                    });
+                    }
+                });
             });
             ui.vertical(|ui| {
-                panel()
-                    .inner_margin(Margin::symmetric(22, 24))
-                    .fill(RAIL)
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.set_min_height(height - 50.);
-                        ui.add_space(((height - 374.) * 0.33).max(0.));
-                        ui.label(cap("EXEMPLES À PERSONNALISER"));
-                        ui.add_space(6.);
-                        ui.spacing_mut().item_spacing.y = 2.;
-                        for (i, (name, note, sequence)) in STARTERS.iter().copied().enumerate() {
-                            if i > 0 {
-                                ui.separator();
-                            }
-                            if starter_row(ui, name, note, i) {
-                                create = Some(Rule {
-                                    name: name.into(),
-                                    sequence: sequence.into(),
-                                    ..Default::default()
-                                });
+                panel().inner_margin(Margin::symmetric(22, 20)).fill(RAIL).show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.set_min_height(height - 42.);
+                    ui.horizontal(|ui| {
+                        ui.label(title("Modèles", 19.));
+                        ui.label(hint("Une copie modifiable, sans raccourci"));
+                    });
+                    let mut group = ui.data_mut(|d| d.get_temp::<usize>(gallery.with("tab"))).unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        for (i,label) in ["Essentiels", "Raccourcis et média"].into_iter().enumerate() {
+                            ui.selectable_value(&mut group, i, label);
+                        }
+                    });
+                    ui.data_mut(|d| d.insert_temp(gallery.with("tab"), group));
+                    ui.add_space(4.);
+                    let row_height = ((height - 135.) / 4.).clamp(57., 87.);
+                    ui.spacing_mut().item_spacing.y = 2.;
+                    ui.add_enabled_ui(can_create, |ui| {
+                        for (i, (name, note, _)) in STARTERS.iter().copied().enumerate().skip(group*4).take(4) {
+                            if starter_row(ui, name, note, i, row_height) {
+                                create = Some(Some(i));
                             }
                         }
                     });
+                });
             });
         });
-        if let Some(rule) = create {
-            self.config.rules.push(rule);
-            ui.data_mut(|d| d.insert_temp(Id::new("macro_selected"), 0usize));
+        if let Some(template) = create {
+            let mut index = count;
+            self.new_macro(&mut index, None);
+            if let Some(i) = template {
+                let (name, _, body) = STARTERS[i];
+                let rules = &mut self.config.rules;
+                rules[index].name = template_name(&rules[..index], name);
+                rules[index].sequence = body.to_owned();
+            }
         }
+        let added = self.config.rules.len() > count;
+        ui.data_mut(|d| {
+            if back || added {
+                d.remove::<bool>(gallery);
+            }
+            if added {
+                d.insert_temp(selected, count);
+                d.remove::<String>(selected.with("filter"));
+                d.insert_temp(Id::new("macro_scroll"), count);
+            }
+        });
     }
 
     pub(super) fn macro_library(
@@ -285,7 +330,7 @@ impl Control {
                 (folder.to_lowercase(), rule.name.to_lowercase())
             });
         }
-        let list_h = (height - 178.).max(176.);
+        let list_h = (height - 204.).max(134.);
         ScrollArea::vertical()
             .id_salt("library")
             .max_height(list_h)
@@ -328,6 +373,17 @@ impl Control {
         {
             self.new_macro(index, None);
         }
+        ui.add_enabled_ui(can_add, |ui| {
+            if ui
+                .add_sized(
+                    [ui.available_width(), 30.],
+                    Button::new("Parcourir les modèles").frame(false),
+                )
+                .clicked()
+            {
+                self.open_macro_gallery(ui.ctx());
+            }
+        });
         if self.config.rules.len() != count {
             *index = count;
             filter.clear();
@@ -337,5 +393,18 @@ impl Control {
             d.insert_temp(id.with("filter"), filter);
             d.insert_temp(id.with("sort"), sorted);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn copying_a_template_does_not_replace_an_existing_macro() {
+        let rules = [" DOUBLE CLIC ", "Double clic (2)"].map(|name| Rule {
+            name: name.into(),
+            ..Default::default()
+        });
+        assert_eq!(template_name(&rules, "Double clic"), "Double clic (3)");
     }
 }

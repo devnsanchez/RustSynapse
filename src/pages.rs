@@ -1,8 +1,36 @@
-use crate::{Control, Page, Question, profiles::MAX_PROFILES, theme::*, tray, worker::Job};
+use crate::{
+    Control, Page, Question, devices::Section, profiles::MAX_PROFILES, theme::*, tray, worker::Job,
+};
 use egui::*;
 use rustsynapse::Device;
 
-fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: bool) -> bool {
+fn profile_matches(p: &crate::profiles::Profile, query: &str) -> bool {
+    query.is_empty()
+        || p.name.to_lowercase().contains(query)
+        || p.exe.to_lowercase().contains(query)
+}
+
+#[cfg(test)]
+#[test]
+fn profile_menu_and_library_find_names_and_linked_programs() {
+    let mut config = crate::Config::default();
+    let p = config.current_mut();
+    p.name = "Édition".into();
+    p.exe = "Photo.exe, Vidéo.exe".into();
+    for query in ["", "éd", "photo", "vidéo.exe"] {
+        assert!(profile_matches(p, query));
+    }
+    assert!(!profile_matches(p, "bureau"));
+}
+
+fn tab(
+    ui: &mut Ui,
+    icon: &str,
+    name: &str,
+    width: f32,
+    selected: bool,
+    status: Option<&str>,
+) -> bool {
     let (r, resp) = ui.allocate_exact_size(vec2(width, 40.), Sense::click());
     resp.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, name));
     let p = ui.painter();
@@ -27,10 +55,13 @@ fn tab(ui: &mut Ui, icon: &str, name: &str, width: f32, selected: bool, active: 
         text,
         color,
     );
-    if active {
-        p.circle_filled(r.right_top() + vec2(-9., 13.), 3., ACCENT);
+    let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
+    if let Some(tip) = status {
+        p.circle_filled(r.right_top() + vec2(-8., 10.), 3., SUCCESS);
+        resp.on_hover_text(tip).clicked()
+    } else {
+        resp.clicked()
     }
-    resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }
 
 fn utility(ui: &mut Ui, icon: &str, tip: &str, selected: bool) -> bool {
@@ -60,12 +91,43 @@ impl Control {
             )
             .show_inside(root, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let wide = ui.available_width() > 1020.;
-                    let spacing = ((ui.available_width() - 647.) / 2.).clamp(174., 326.);
-                    let (r, brand) = ui.allocate_exact_size(
-                        vec2(if wide { spacing } else { 166. }, 60.),
-                        Sense::click(),
-                    );
+                    let wide = ui.available_width() >= 1030.;
+                    let tabs = [
+                        (Page::Home, "\u{E80F}", "Accueil", 99., None),
+                        (
+                            Page::Macros,
+                            "\u{E945}",
+                            "Macros",
+                            98.,
+                            self.armed.then_some("Raccourcis globaux actifs"),
+                        ),
+                        (
+                            Page::Assignments,
+                            "\u{E8F1}",
+                            "Affectations",
+                            127.,
+                            self.bindings.active().then_some("Affectations actives"),
+                        ),
+                        (
+                            Page::Studio,
+                            "\u{E790}",
+                            "Chroma Studio",
+                            147.,
+                            self.streaming.then_some("Animation en cours"),
+                        ),
+                        (
+                            Page::Profiles,
+                            "\u{E8B7}",
+                            "Profils",
+                            91.,
+                            self.auto.then_some("Changement automatique actif"),
+                        ),
+                    ];
+                    let padding = if wide { 14. } else { 0. };
+                    ui.spacing_mut().item_spacing.x = 2.;
+                    let group_width = tabs.iter().map(|t| t.3 + padding + 2.).sum::<f32>();
+                    let spacing = ((ui.available_width() - group_width) / 2.).clamp(160., 326.);
+                    let (r, brand) = ui.allocate_exact_size(vec2(spacing, 60.), Sense::click());
                     brand.widget_info(|| {
                         WidgetInfo::labeled(WidgetType::Button, true, "RustSynapse · Accueil")
                     });
@@ -86,40 +148,18 @@ impl Control {
                         TEXT,
                     );
                     focus_ring(ui, &brand);
-                    if brand.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    if brand
+                        .on_hover_cursor(CursorIcon::PointingHand)
+                        .on_hover_text("Accueil")
+                        .clicked()
+                    {
                         self.page = Page::Home;
                     }
-                    ui.spacing_mut().item_spacing.x = 0.;
-                    for (page, icon, name, size, active) in [
-                        (Page::Home, "\u{E80F}", "Accueil", 105., false),
-                        (
-                            Page::Assignments,
-                            "\u{E8F1}",
-                            "Affectations",
-                            132.,
-                            self.bindings.active(),
-                        ),
-                        (Page::Macros, "\u{E945}", "Macros", 106., self.armed),
-                        (
-                            Page::Studio,
-                            "\u{E790}",
-                            "Chroma Studio",
-                            152.,
-                            self.streaming,
-                        ),
-                        (Page::Profiles, "\u{E8B7}", "Profils", 97., self.auto),
-                    ] {
+                    for (page, icon, name, size, status) in tabs {
                         let selected = self.page == page
                             || (page == Page::Home
                                 && matches!(self.page, Page::Device(_) | Page::Dock));
-                        if tab(
-                            ui,
-                            icon,
-                            name,
-                            size + if wide { 11. } else { 0. },
-                            selected,
-                            active,
-                        ) {
+                        if tab(ui, icon, name, size + padding, selected, status) {
                             self.page = page;
                         }
                     }
@@ -134,23 +174,144 @@ impl Control {
                         {
                             tray::minimize(ui.ctx());
                         }
-                        if utility(
-                            ui,
-                            "\u{E9D9}",
-                            "Diagnostic des périphériques",
-                            self.page == Page::Diagnostics,
-                        ) {
-                            self.page = Page::Diagnostics;
-                        }
                         if utility(ui, "\u{E72C}", "Actualiser les appareils", self.waiting)
                             && !self.waiting
                         {
                             self.notice = None;
                             self.waiting = self.send(Job::Scan);
                         }
+                        self.tools_menu(ui);
                     });
                 });
             });
+    }
+
+    fn tools_menu(&mut self, ui: &mut Ui) {
+        let (r, response) = ui.allocate_exact_size(vec2(90., 36.), Sense::click());
+        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Outils"));
+        let response = response.on_hover_cursor(CursorIcon::PointingHand);
+        let menu = Popup::menu(&response).align(RectAlign::BOTTOM_END);
+        let selected = menu.is_open() || matches!(self.page, Page::Lab | Page::Diagnostics);
+        selection(ui, &response, selected, true);
+        let color = if selected { ACCENT } else { TEXT };
+        ui.painter().text(
+            r.left_center() + vec2(15., 0.),
+            Align2::LEFT_CENTER,
+            "Outils",
+            bold(14.),
+            color,
+        );
+        ui.painter().text(
+            r.right_center() - vec2(18., 0.),
+            Align2::CENTER_CENTER,
+            "\u{E70D}",
+            glyph(11.),
+            color,
+        );
+        menu.show(|ui| {
+            ui.set_width(234.);
+            ui.label(cap("PÉRIPHÉRIQUES"));
+            let keyboard = Page::Device(Device::Keyboard);
+            let mouse = Page::Device(Device::Mouse);
+            let huntsman = self
+                .reading(Device::Keyboard)
+                .is_some_and(|r| r.pid == 0x02a6);
+            for (page, section, label) in [
+                (keyboard, Section::Lighting, "Clavier"),
+                (keyboard, Section::Analog, "Clavier · Rapid Trigger"),
+                (mouse, Section::Lighting, "Souris"),
+                (mouse, Section::Performance, "Souris · DPI et fréquence"),
+                (Page::Dock, Section::Lighting, "Dock"),
+            ] {
+                if section == Section::Analog && !huntsman {
+                    continue;
+                }
+                if ui
+                    .selectable_label(self.page == page && self.section == section, label)
+                    .clicked()
+                {
+                    self.page = page;
+                    self.section = section;
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.label(cap("VÉRIFICATIONS"));
+            if ui
+                .selectable_label(self.page == Page::Lab, "Zone de test")
+                .clicked()
+            {
+                if self.page != Page::Lab {
+                    self.open_lab(None);
+                }
+                ui.close();
+            }
+            if ui
+                .selectable_label(
+                    self.page == Page::Diagnostics,
+                    "Diagnostic des périphériques",
+                )
+                .clicked()
+            {
+                self.page = Page::Diagnostics;
+                ui.close();
+            }
+        });
+    }
+
+    fn profile_menu(&mut self, ui: &mut Ui) {
+        let mut selected = self.config.selected;
+        let filter_id = ui.id().with("profile_lookup");
+        let mut filter = ui
+            .data_mut(|d| d.remove_temp::<String>(filter_id))
+            .unwrap_or_default();
+        let response = ComboBox::from_id_salt("profile")
+            .height(330.)
+            .width(174.)
+            .selected_text(self.config.current().name.as_str())
+            .truncate()
+            .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+            .show_ui(ui, |ui| {
+                ui.set_width(234.);
+                if self.config.profiles.len() > 5 {
+                    ui.add(
+                        TextEdit::singleline(&mut filter)
+                            .id(filter_id)
+                            .hint_text("Profil ou programme…")
+                            .char_limit(64)
+                            .desired_width(f32::INFINITY)
+                            .margin(Margin::symmetric(8, 6)),
+                    );
+                }
+                let query = filter.trim().to_lowercase();
+                ScrollArea::vertical().max_height(190.).show(ui, |ui| {
+                    let mut found = false;
+                    for (i, p) in self.config.profiles.iter().enumerate() {
+                        if !profile_matches(p, &query) {
+                            continue;
+                        }
+                        found = true;
+                        if ui.selectable_value(&mut selected, i, &p.name).clicked() {
+                            ui.close();
+                        }
+                    }
+                    if !found {
+                        ui.label(hint("Aucun profil trouvé."));
+                        if ui.link("Effacer la recherche").clicked() {
+                            filter.clear();
+                        }
+                    }
+                });
+                ui.separator();
+                if ui.link("Gérer les profils").clicked() {
+                    self.page = Page::Profiles;
+                    ui.close();
+                }
+            });
+        if response.inner.is_some() && !filter.is_empty() {
+            ui.data_mut(|d| d.insert_temp(filter_id, filter));
+        }
+        self.select_profile(selected);
     }
 
     pub fn topbar(&mut self, ui: &mut Ui) {
@@ -235,29 +396,19 @@ impl Control {
                     }
                 }
                 if dirty && !beside_dpi {
-                    let (r, response) = ui.allocate_exact_size(vec2(16., 28.), Sense::hover());
-                    ui.painter().text(
-                        r.center(),
-                        Align2::CENTER_CENTER,
-                        "\u{E70F}",
-                        glyph(14.),
-                        GOLD,
-                    );
-                    response.on_hover_text("Modifications non enregistrées");
+                    if ui.available_width() > 412.
+                        || matches!(self.page, Page::Macros | Page::Profiles | Page::Lab)
+                    {
+                        ui.label(RichText::new("Non enregistré").color(GOLD).font(bold(13.)))
+                            .on_hover_text("Enregistrer les modifications avec Ctrl+S");
+                    } else {
+                        let (r, response) = ui.allocate_exact_size(vec2(16., 28.), Sense::hover());
+                        ui.painter().circle_filled(r.center(), 4., GOLD);
+                        response.on_hover_text("Modifications non enregistrées");
+                    }
                 }
                 if !matches!(self.page, Page::Macros | Page::Profiles | Page::Lab) {
-                    let mut selected = self.config.selected;
-                    ComboBox::from_id_salt("profile")
-                        .height(250.)
-                        .width(174.)
-                        .selected_text(self.config.current().name.as_str())
-                        .truncate()
-                        .show_ui(ui, |ui| {
-                            for (i, p) in self.config.profiles.iter().enumerate() {
-                                ui.selectable_value(&mut selected, i, &p.name);
-                            }
-                        });
-                    self.select_profile(selected);
+                    self.profile_menu(ui);
                     ui.label(cap("PROFIL"));
                 }
             });
@@ -447,10 +598,7 @@ impl Control {
                             ui.spacing_mut().item_spacing.y = 2.;
                             let mut found = false;
                             for (i, p) in self.config.profiles.iter().enumerate() {
-                                if !query.is_empty()
-                                    && !p.name.to_lowercase().contains(&query)
-                                    && !p.exe.to_lowercase().contains(&query)
-                                {
+                                if !profile_matches(p, &query) {
                                     continue;
                                 }
                                 found = true;
